@@ -894,11 +894,11 @@
   // after they overrun it.
   var STAGES = [
     { kind: "attack", at: 1, quota: 6, hold: 0, label: "حرّر التلة" },
-    { kind: "defend", at: 1, quota: 0, hold: 32, label: "صُد الهجوم المضاد" },
+    { kind: "defend", at: 1, quota: 0, hold: 26, label: "صُد الهجوم المضاد" },
     { kind: "attack", at: 2, quota: 9, hold: 0, label: "حرّر الكوبري" },
-    { kind: "defend", at: 2, quota: 0, hold: 38, label: "صُد الهجوم المضاد" },
+    { kind: "defend", at: 2, quota: 0, hold: 30, label: "صُد الهجوم المضاد" },
     { kind: "retake", at: 1, quota: 8, hold: 0, label: "العدو استولى على التلة — استعيدها" },
-    { kind: "defend", at: 1, quota: 0, hold: 34, label: "صُد الهجوم الأخير" }
+    { kind: "defend", at: 1, quota: 0, hold: 28, label: "صُد الهجوم الأخير" }
   ];
   var mission = null, stageIdx = -1, posIdx = 0;
   var stageKills = 0, stageT = 0, betweenT = 0;
@@ -938,6 +938,7 @@
     mission = STAGES[i];
     if (mission.kind === "retake") FRONT[mission.at].ours = false;
     stageKills = 0; stageT = 0; spawnT = 0; betweenT = 0;
+    if (mission.kind === "defend") hp = Math.min(BASE_HP, hp + 20);
     spawnQueue = [];
     state = "play";
     toast(mission.label);
@@ -1298,8 +1299,8 @@
       spawnT -= dt;
       if (mission.kind === "defend") {
         stageT += dt;
-        if (spawnT <= 0 && live < 8) {
-          spawnT = Math.max(1.1, 2.7 - stageT * 0.025);
+        if (spawnT <= 0 && live < 7) {
+          spawnT = Math.max(1.3, 3.0 - stageT * 0.02);
           spawnEnemy(stageT > 9 && Math.random() < 0.24 ? "tank" : "soldier");
         }
         if (stageT >= mission.hold) { finishStage(); return; }
@@ -1330,7 +1331,7 @@
           shock(new THREE.Vector3(e.x, 0, e.z), 9);
           shakeAt(new THREE.Vector3(e.x, 0, e.z), 1);
         }
-        hurtLine(e.type === "tank" ? 15 : 5);
+        hurtLine(e.type === "tank" ? 12 : 4);
         killEnemy(e, i);
         if (state !== "play") return;
       }
