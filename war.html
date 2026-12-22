@@ -92,7 +92,7 @@
   /* -- walk along the line ------------------------------------------------ */
   .move {
     position: absolute; left: 10px; bottom: calc(92px + env(safe-area-inset-bottom));
-    z-index: 5; display: flex; gap: 8px;
+    z-index: 5; display: flex; gap: 8px; direction: ltr;
   }
   .mv {
     width: 52px; height: 52px; padding: 0; border-radius: 50%;
@@ -101,6 +101,32 @@
     touch-action: none; cursor: pointer; box-shadow: 0 6px 16px #00000055;
   }
   .mv.on { background: var(--accent); color: #201a05; border-color: var(--accent); }
+
+  /* -- the front map ------------------------------------------------------ */
+  .map {
+    position: absolute; top: 80px; inset-inline: 10px; z-index: 4;
+    background: #0b1020b8; border: 1px solid #ffffff1a; border-radius: 12px;
+    padding: 5px 8px 4px; backdrop-filter: blur(3px);
+  }
+  .maprow { display: flex; align-items: center; direction: ltr; }
+  .node { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: 0 0 auto; }
+  .node i {
+    width: 13px; height: 13px; border-radius: 4px; display: block;
+    background: #ff7096; border: 1px solid #ffffff55; transform: rotate(45deg);
+  }
+  .node span { font-size: .5rem; color: var(--muted); white-space: nowrap; }
+  .node.ours i { background: #4be0a8; }
+  .node.target i { box-shadow: 0 0 0 3px #ffcc4d55; animation: pulse 1.1s infinite; }
+  .node.me span { color: var(--accent); font-weight: 700; }
+  .node.me i { border-color: #ffcc4d; }
+  .link { flex: 1 1 auto; height: 2px; background: #ffffff22; margin: 0 3px 10px; }
+  .link.ours { background: #4be0a8; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 2px #ffcc4d33; } 50% { box-shadow: 0 0 0 5px #ffcc4d66; } }
+  .maptxt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: .58rem; color: var(--muted); margin-top: 3px; min-height: .8rem;
+  }
+  .maptxt b { color: var(--accent); font-weight: 800; font-size: .6rem; font-variant-numeric: tabular-nums; }
 
   .count {
     position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; pointer-events: none;
@@ -165,13 +191,18 @@
 
   <div class="stage" id="stage">
     <div class="hud">
-      <div class="pill"><span>الموجة</span><b id="wave">1/6</b></div>
+      <div class="pill"><span>المرحلة</span><b id="wave">—</b></div>
       <div class="hud right">
         <div class="pill"><span>القتلى</span><b id="kills">0</b></div>
         <div class="pill"><span>الوقت</span><b id="time">0:00</b></div>
       </div>
     </div>
     <div class="bar" id="bar"><i id="hpfill" style="width:100%"></i><span id="hptxt">خط الدفاع 100%</span></div>
+
+    <div class="map" id="map">
+      <div class="maprow" id="maprow"></div>
+      <div class="maptxt"><span id="maptxt"></span><b id="prog"></b></div>
+    </div>
 
     <div class="flash" id="flash"></div>
     <div class="toast" id="toast"></div>
@@ -191,16 +222,17 @@
     <div class="overlay" id="menu">
       <div class="dialog">
         <h2>حرب: خط الدفاع</h2>
-        <p>دبابات وجنود جايين عليك. دوس على العدو نفسه عشان تضربه — القناصة للجنود، والصاروخ للدبابات.</p>
+        <p>هاجم مواقع العدو وحرّرها، وبعدها دافع عنها لما يهجموا عليك. الخريطة اللي فوق بتوريك انت فين والهدف فين.</p>
         <div class="rows">
           <div class="row"><i>👆</i><span>دوس على العدو عشان تضربه</span></div>
           <div class="row"><i>↔</i><span>اسحب بإصبعك عشان تبص يمين وشمال</span></div>
           <div class="row"><i>◀▶</i><span>امشي على خط الدفاع بالسهمين اللي تحت</span></div>
+          <div class="row"><i>⚔️</i><span>هجوم: حرّر الموقع — دفاع: صمد لما يهجموا</span></div>
           <div class="row"><i>🎯</i><span>القناصة: ضربة قوية ومدى بعيد</span></div>
           <div class="row"><i>🔫</i><span>الرشاش: سريع وقريب</span></div>
           <div class="row"><i>🚀</i><span>الصاروخ: بيفجّر الدبابة</span></div>
         </div>
-        <button id="start">يلا ندافع</button>
+        <button id="start">يلا نبدأ</button>
       </div>
     </div>
 
@@ -218,7 +250,7 @@
         <h2 id="doneTitle">خط الدفاع وقع</h2>
         <p id="doneLine">—</p>
         <div class="stats">
-          <div class="stat"><span>الموجات</span><b id="fWave">—</b></div>
+          <div class="stat"><span>المواقع</span><b id="fWave">—</b></div>
           <div class="stat"><span>القتلى</span><b id="fKills">—</b></div>
           <div class="stat"><span>الدقة</span><b id="fAcc">—</b></div>
           <div class="stat"><span>الوقت</span><b id="fTime">—</b></div>
@@ -240,8 +272,7 @@
   var TAU = Math.PI * 2;
 
   /* ---------------------------------------------------------------- numbers */
-  var WAVES = 6;
-  var LINE_Z = 0;          // the defence line: enemies stop here and hit it
+  var LINE_Z = 0;          // the line: enemies stop here and hit it
   var SPAWN_Z = -80;
   var BASE_HP = 100;
 
@@ -436,36 +467,36 @@
   })();
 
   /* ---------------------------------------------------------------- models */
-  var UNI   = new THREE.MeshStandardMaterial({ color: 0x5c6b46, roughness: 0.93 });
-  var UNI2  = new THREE.MeshStandardMaterial({ color: 0x3a442b, roughness: 0.95 });
-  var VEST  = new THREE.MeshStandardMaterial({ color: 0x7c6437, roughness: 0.95 });
-  var SKIN  = new THREE.MeshStandardMaterial({ color: 0xb2855e, roughness: 0.9 });
-  var METAL = new THREE.MeshStandardMaterial({ color: 0x2a2f28, roughness: 0.65, metalness: 0.45 });
-  var BOOTM = new THREE.MeshStandardMaterial({ color: 0x2b271f, roughness: 0.95 });
+  var UNI   = new THREE.MeshStandardMaterial({ color: 0x2b3520, roughness: 0.96 });
+  var UNI2  = new THREE.MeshStandardMaterial({ color: 0x1d2416, roughness: 0.97 });
+  var VEST  = new THREE.MeshStandardMaterial({ color: 0x38301a, roughness: 0.96 });
+  var SKIN  = new THREE.MeshStandardMaterial({ color: 0x7d5439, roughness: 0.93 });
+  var METAL = new THREE.MeshStandardMaterial({ color: 0x1b1f18, roughness: 0.6, metalness: 0.45 });
+  var BOOTM = new THREE.MeshStandardMaterial({ color: 0x1c1913, roughness: 0.97 });
   var TANKM = new THREE.MeshStandardMaterial({ color: 0x4a5240, roughness: 0.75, metalness: 0.35 });
   var TANKD = new THREE.MeshStandardMaterial({ color: 0x23281f, roughness: 0.9 });
 
   // one set of geometries, shared by every soldier (cheap on the phone)
   var GEO = {
-    chest: new THREE.BoxGeometry(0.5, 0.56, 0.3),
-    vest:  new THREE.BoxGeometry(0.56, 0.34, 0.36),
-    pack:  new THREE.BoxGeometry(0.34, 0.34, 0.2),
-    head:  new THREE.SphereGeometry(0.145, 8, 6),
-    helm:  new THREE.SphereGeometry(0.175, 10, 6, 0, TAU, 0, Math.PI / 1.9),
-    neck:  new THREE.CylinderGeometry(0.07, 0.08, 0.12, 6),
-    thigh: new THREE.BoxGeometry(0.18, 0.44, 0.2),
-    shin:  new THREE.BoxGeometry(0.15, 0.44, 0.17),
-    boot:  new THREE.BoxGeometry(0.17, 0.13, 0.3),
-    arm:   new THREE.BoxGeometry(0.13, 0.5, 0.14),
-    hand:  new THREE.BoxGeometry(0.11, 0.13, 0.12),
-    rifle: new THREE.BoxGeometry(0.07, 0.1, 0.78),
-    mag:   new THREE.BoxGeometry(0.06, 0.2, 0.1)
+    chest: new THREE.BoxGeometry(0.42, 0.5, 0.26),
+    vest:  new THREE.BoxGeometry(0.44, 0.2, 0.29),
+    pack:  new THREE.BoxGeometry(0.3, 0.32, 0.18),
+    head:  new THREE.SphereGeometry(0.13, 8, 6),
+    helm:  new THREE.SphereGeometry(0.158, 10, 6, 0, TAU, 0, Math.PI / 1.75),
+    neck:  new THREE.CylinderGeometry(0.06, 0.07, 0.1, 6),
+    thigh: new THREE.BoxGeometry(0.16, 0.46, 0.18),
+    shin:  new THREE.BoxGeometry(0.135, 0.46, 0.15),
+    boot:  new THREE.BoxGeometry(0.15, 0.11, 0.27),
+    arm:   new THREE.BoxGeometry(0.115, 0.48, 0.13),
+    hand:  new THREE.BoxGeometry(0.1, 0.12, 0.11),
+    rifle: new THREE.BoxGeometry(0.055, 0.085, 0.72),
+    mag:   new THREE.BoxGeometry(0.05, 0.18, 0.09)
   };
 
   function blob(x, z, w, h) {
     var s = new THREE.Mesh(
       new THREE.PlaneGeometry(w, h),
-      new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false })
+      new THREE.MeshBasicMaterial({ color: 0x000000, map: shadowTex, transparent: true, opacity: 0.34, depthWrite: false })
     );
     s.rotation.x = -Math.PI / 2;
     s.position.set(x, 0.03, z);
@@ -477,42 +508,42 @@
   function makeSoldier() {
     var g = new THREE.Group();
     var hip = new THREE.Group();
-    hip.position.y = 0.94;
+    hip.position.y = 0.98;
     g.add(hip);
 
-    var chest = new THREE.Mesh(GEO.chest, UNI); chest.position.y = 0.3; hip.add(chest);
-    var vest = new THREE.Mesh(GEO.vest, VEST); vest.position.set(0, 0.3, 0.03); hip.add(vest);
-    var pack = new THREE.Mesh(GEO.pack, UNI2); pack.position.set(0, 0.36, -0.23); hip.add(pack);
-    var neck = new THREE.Mesh(GEO.neck, SKIN); neck.position.y = 0.61; hip.add(neck);
+    var chest = new THREE.Mesh(GEO.chest, UNI); chest.position.y = 0.27; hip.add(chest);
+    var vest = new THREE.Mesh(GEO.vest, VEST); vest.position.set(0, 0.2, 0.02); hip.add(vest);
+    var pack = new THREE.Mesh(GEO.pack, UNI2); pack.position.set(0, 0.3, -0.2); hip.add(pack);
+    var neck = new THREE.Mesh(GEO.neck, SKIN); neck.position.y = 0.55; hip.add(neck);
 
-    var head = new THREE.Group(); head.position.y = 0.74; hip.add(head);
+    var head = new THREE.Group(); head.position.y = 0.67; hip.add(head);
     head.add(new THREE.Mesh(GEO.head, SKIN));
     var helm = new THREE.Mesh(GEO.helm, UNI2); helm.position.y = 0.035; head.add(helm);
 
     var arms = [], legs = [];
     for (var s = -1; s <= 1; s += 2) {
-      var sh = new THREE.Group(); sh.position.set(s * 0.31, 0.5, 0); hip.add(sh);
-      var up = new THREE.Mesh(GEO.arm, UNI); up.position.y = -0.25; sh.add(up);
-      var hand = new THREE.Mesh(GEO.hand, SKIN); hand.position.y = -0.53; sh.add(hand);
+      var sh = new THREE.Group(); sh.position.set(s * 0.26, 0.45, 0); hip.add(sh);
+      var up = new THREE.Mesh(GEO.arm, UNI); up.position.y = -0.24; sh.add(up);
+      var hand = new THREE.Mesh(GEO.hand, SKIN); hand.position.y = -0.5; sh.add(hand);
       arms.push(sh);
 
-      var th = new THREE.Group(); th.position.set(s * 0.14, 0, 0); hip.add(th);
-      var thigh = new THREE.Mesh(GEO.thigh, UNI); thigh.position.y = -0.22; th.add(thigh);
-      var kn = new THREE.Group(); kn.position.y = -0.44; th.add(kn);
-      var shin = new THREE.Mesh(GEO.shin, UNI2); shin.position.y = -0.22; kn.add(shin);
-      var boot = new THREE.Mesh(GEO.boot, BOOTM); boot.position.set(0, -0.45, 0.05); kn.add(boot);
+      var th = new THREE.Group(); th.position.set(s * 0.115, 0, 0); hip.add(th);
+      var thigh = new THREE.Mesh(GEO.thigh, UNI); thigh.position.y = -0.23; th.add(thigh);
+      var kn = new THREE.Group(); kn.position.y = -0.46; th.add(kn);
+      var shin = new THREE.Mesh(GEO.shin, UNI2); shin.position.y = -0.23; kn.add(shin);
+      var boot = new THREE.Mesh(GEO.boot, BOOTM); boot.position.set(0, -0.47, 0.045); kn.add(boot);
       legs.push({ thigh: th, knee: kn });
     }
 
     // rifle carried across the chest, pointing the way he runs (+z)
     var rifle = new THREE.Mesh(GEO.rifle, METAL);
-    rifle.position.set(0.17, 0.6, 0.3);
+    rifle.position.set(0.11, 0.45, 0.24);
     hip.add(rifle);
     var mag = new THREE.Mesh(GEO.mag, METAL);
-    mag.position.set(0.17, 0.47, 0.2);
+    mag.position.set(0.11, 0.34, 0.16);
     hip.add(mag);
 
-    g.add(blob(0, 0.02, 1.2, 1.2));
+    g.add(blob(0, 0.02, 1.0, 1.0));
     g.userData = { hip: hip, arms: arms, legs: legs, head: head, rifle: rifle, mag: mag };
     return g;
   }
@@ -581,7 +612,7 @@
 
   function puff(pos, radius) {
     var m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
-      color: 0xc9a878, transparent: true, opacity: 0.7, depthWrite: false
+      color: 0x9c7d55, transparent: true, opacity: 0.5, depthWrite: false
     }));
     m.position.copy(pos);
     m.scale.setScalar(0.6);
@@ -638,7 +669,7 @@
         f.m.material.opacity = 0.95 * (1 - k);
       } else if (f.kind === "puff") {
         f.m.scale.setScalar(0.6 + f.r * k);
-        f.m.material.opacity = 0.7 * (1 - k);
+        f.m.material.opacity = 0.5 * (1 - k);
       } else if (f.kind === "shock") {
         f.m.scale.setScalar(0.5 + f.r * k);
         f.m.material.opacity = 0.75 * (1 - k) * (1 - k);
@@ -679,24 +710,24 @@
     hand.position.set(0.01, -0.08, 0.12); viewGun.add(hand);
     var sight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.02), gripM);
     sight.position.set(0, 0.08, -0.05); viewGun.add(sight);
-    viewGun.position.set(0.13, -0.31, -0.98);
-    viewGun.rotation.set(0.03, 0.10, 0.02);
-    viewGun.scale.setScalar(0.92);
+    viewGun.position.set(0.31, -0.43, -1.05);
+    viewGun.rotation.set(0.02, 0.32, 0.02);
+    viewGun.scale.setScalar(0.56);
     camera.add(viewGun);
     scene.add(camera);
   })();
   var gunFlash = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
     color: 0xffe3a0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending
   }));
-  gunFlash.position.set(0, 0.01, -0.64);
-  gunFlash.scale.setScalar(0.16);
+  gunFlash.position.set(0, 0.01, -0.62);
+  gunFlash.scale.setScalar(0.22);
   gunFlash.visible = false;
   viewGun.add(gunFlash);
   var gunKick = 0, gunFlashT = 0;
 
   var _mz = new THREE.Vector3();
   function muzzlePoint() {
-    return _mz.set(0.13, -0.24, -1.32).applyMatrix4(camera.matrixWorld);
+    return _mz.set(0.12, -0.33, -1.6).applyMatrix4(camera.matrixWorld);
   }
 
   /* ---------------------------------------------------------------- enemies */
@@ -708,7 +739,7 @@
     var x = (Math.random() - 0.5) * 16;
     var z = -26 - Math.random() * 12;
     g.position.set(x, 0, z);
-    g.scale.setScalar(type === "tank" ? 1.15 : 1.12);
+    g.scale.setScalar(type === "tank" ? 1.15 : 1.18);
     g.rotation.y = 0;                       // the models face +z, which is the defence line
     scene.add(g);
     var e = {
@@ -724,6 +755,7 @@
 
   function killEnemy(e, i) {
     if (e.dead) return;
+    if (state === "play" && mission) stageKills++;
     e.dead = true;
     e.deadT = 0;
     e.state = "dead";
@@ -733,8 +765,8 @@
 
   /* ---------------------------------------------------------------- state */
   var state = "menu";          // menu | count | play | pause | done
-  var hp = BASE_HP, kills = 0, shots = 0, hits = 0, wave = 0;
-  var elapsed = 0, betweenT = 0, spawnT = 0, countT = 0;
+  var hp = BASE_HP, kills = 0, shots = 0, hits = 0;
+  var elapsed = 0, spawnT = 0, countT = 0;
   var camYaw = 0, zoom = 0, shake = 0;
   var playerX = 0, moveDir = 0, camBob = 0, walkT = 0;
 
@@ -850,28 +882,93 @@
     updateAmmo();
   }
 
-  /* ---------------------------------------------------------------- waves */
-  function startWave() {
-    wave++;
-    var soldiers = 4 + wave * 2;
-    var tanks = Math.floor(wave / 2);
+  /* ---------------------------------------------------------------- the front */
+  // The line of positions he fights over, from his own base outward.
+  var FRONT = [
+    { name: "خطنا", ours: true },
+    { name: "التلة", ours: false },
+    { name: "الكوبري", ours: false },
+    { name: "المحطة", ours: false }
+  ];
+  // Attack a position, hold it when they counterattack, then take one back
+  // after they overrun it.
+  var STAGES = [
+    { kind: "attack", at: 1, quota: 6, hold: 0, label: "حرّر التلة" },
+    { kind: "defend", at: 1, quota: 0, hold: 32, label: "صُد الهجوم المضاد" },
+    { kind: "attack", at: 2, quota: 9, hold: 0, label: "حرّر الكوبري" },
+    { kind: "defend", at: 2, quota: 0, hold: 38, label: "صُد الهجوم المضاد" },
+    { kind: "retake", at: 1, quota: 8, hold: 0, label: "العدو استولى على التلة — استعيدها" },
+    { kind: "defend", at: 1, quota: 0, hold: 34, label: "صُد الهجوم الأخير" }
+  ];
+  var mission = null, stageIdx = -1, posIdx = 0;
+  var stageKills = 0, stageT = 0, betweenT = 0;
+
+  function captured() {
+    var n = 0;
+    for (var i = 1; i < FRONT.length; i++) if (FRONT[i].ours) n++;
+    return n;
+  }
+
+  function updateMap() {
+    var row = $("maprow");
+    var html = "";
+    for (var i = FRONT.length - 1; i >= 0; i--) {
+      var f = FRONT[i];
+      var cls = "node " + (f.ours ? "ours" : "foe");
+      if (mission && mission.at === i) cls += f.ours ? " here" : " target";
+      if (posIdx === i) cls += " me";
+      html += '<div class="' + cls + '"><i></i><span>' + f.name + '</span></div>';
+      if (i > 0) {
+        var link = FRONT[i].ours && FRONT[i - 1].ours ? "ours" : "";
+        html += '<div class="link ' + link + '"></div>';
+      }
+    }
+    row.innerHTML = html;
+    var t = "";
+    if (mission) {
+      t = mission.kind === "defend"
+        ? "دافع عن " + FRONT[mission.at].name
+        : "الهدف: " + FRONT[mission.at].name + (mission.kind === "retake" ? " (محتلة)" : "");
+    }
+    $("maptxt").textContent = t;
+  }
+
+  function startStage(i) {
+    stageIdx = i;
+    mission = STAGES[i];
+    if (mission.kind === "retake") FRONT[mission.at].ours = false;
+    stageKills = 0; stageT = 0; spawnT = 0; betweenT = 0;
     spawnQueue = [];
-    for (var i = 0; i < soldiers; i++) spawnQueue.push("soldier");
-    for (var t = 0; t < tanks; t++) spawnQueue.push("tank");
-    spawnQueue.sort(function () { return Math.random() - 0.5; });
-    spawnT = 0;
-    betweenT = 0;
-    toast("الموجة " + wave);
+    state = "play";
+    toast(mission.label);
+    updateMap();
     updateHud();
+  }
+
+  function finishStage() {
+    if (mission.kind !== "defend") {
+      FRONT[mission.at].ours = true;
+      posIdx = mission.at;
+      hp = Math.min(BASE_HP, hp + 14);
+      toast("تم تحرير " + FRONT[mission.at].name + " ✅");
+    } else {
+      toast("صمدنا في " + FRONT[mission.at].name + " 🎖️");
+    }
+    resupply();
+    updateMap();
+    if (stageIdx + 1 >= STAGES.length) { endGame(true); return; }
+    mission = null;
+    state = "between";
+    betweenT = 0;
   }
 
   function endGame(won) {
     state = "done";
-    $("doneTitle").textContent = won ? "صمدت! 🎖️" : "خط الدفاع وقع";
+    $("doneTitle").textContent = won ? "حرّرت الخط كله! 🎖️" : "الموقع ضاع";
     $("doneLine").textContent = won
-      ? "عدّيت الست موجات وحافظت على الخط. جرّب تاني وتخلّي الدقة أعلى."
-      : "الموجة " + Math.max(1, wave) + " كسرت الخط. جرّب تاني.";
-    $("fWave").textContent = Math.max(1, wave) + "/" + WAVES;
+      ? "حرّرت التلة والكوبري، صمدت ضد الهجمات المضادة، واستعدت اللي أخدوه. جرّب تاني وتخلّي دقتك أعلى."
+      : "العدو كسر الموقع. جرّب تاني — هاجم، صمد، واستعيد.";
+    $("fWave").textContent = captured() + "/" + (FRONT.length - 1);
     $("fKills").textContent = kills;
     $("fAcc").textContent = shots ? Math.round((hits / shots) * 100) + "%" : "—";
     $("fTime").textContent = fmt(elapsed);
@@ -883,7 +980,7 @@
     var m = Math.floor(t / 60), s = Math.floor(t % 60);
     return m + ":" + (s < 10 ? "0" : "") + s;
   }
-  var lastHud = { hp: -1, wave: "", kills: -1, time: "" };
+  var lastHud = { hp: -1, wave: "", kills: -1, time: "", prog: "" };
   function updateHud() {
     var pct = Math.round((hp / BASE_HP) * 100);
     if (pct !== lastHud.hp) {
@@ -892,8 +989,12 @@
       $("bar").classList.toggle("low", pct <= 35);
       lastHud.hp = pct;
     }
-    var wt = Math.min(wave || 1, WAVES) + "/" + WAVES;
+    var wt = mission ? (mission.kind === "defend" ? "دفاع" : (mission.kind === "retake" ? "استعادة" : "هجوم")) : "—";
     if (wt !== lastHud.wave) { $("wave").textContent = wt; lastHud.wave = wt; }
+    var pt = "";
+    if (mission && mission.kind === "defend") pt = "صمود " + fmt(Math.max(0, mission.hold - stageT));
+    else if (mission) pt = "التحرير " + Math.min(stageKills, mission.quota) + "/" + mission.quota;
+    if (pt !== lastHud.prog) { $("prog").textContent = pt; lastHud.prog = pt; }
     if (kills !== lastHud.kills) { $("kills").textContent = kills; lastHud.kills = kills; }
     var tt = fmt(elapsed);
     if (tt !== lastHud.time) { $("time").textContent = tt; lastHud.time = tt; }
@@ -973,19 +1074,22 @@
     for (var i = 0; i < enemies.length; i++) scene.remove(enemies[i].g);
     enemies = [];
     spawnQueue = [];
-    hp = BASE_HP; kills = 0; shots = 0; hits = 0; wave = 0;
-    elapsed = 0; betweenT = 0; spawnT = 0; camYaw = 0; zoom = 0; shake = 0;
+    hp = BASE_HP; kills = 0; shots = 0; hits = 0;
+    elapsed = 0; spawnT = 0; camYaw = 0; zoom = 0; shake = 0;
+    mission = null; stageIdx = -1; posIdx = 0; stageKills = 0; stageT = 0; betweenT = 0;
+    for (var f = 0; f < FRONT.length; f++) FRONT[f].ours = f === 0;
     playerX = 0; moveDir = 0; camBob = 0; walkT = 0; gunKick = 0; gunFlashT = 0;
     gunFlash.visible = false;
     cur = "sniper";
     for (var k in WEAPONS) { WEAPONS[k].ammo = WEAPONS[k].max; WEAPONS[k].cool = 0; }
-    lastHud = { hp: -1, wave: "", kills: -1, time: "" };
+    lastHud = { hp: -1, wave: "", kills: -1, time: "", prog: "" };
     updateAmmo();
     updateHud();
   }
 
   function begin() {
     resetGame();
+    updateMap();
     $("menu").classList.add("hide");
     $("done").classList.add("hide");
     $("pauseBox").classList.add("hide");
@@ -1043,7 +1147,7 @@
       e.deadT += dt;
       var f = Math.min(1, e.deadT / 0.4);
       u.hip.rotation.x = e.fallDir * 1.5 * f;
-      u.hip.position.y = 0.94 - 0.72 * f;
+      u.hip.position.y = 0.98 - 0.74 * f;
       L.thigh.rotation.x = 0.25; R.thigh.rotation.x = -0.2;
       L.knee.rotation.x = 0.6; R.knee.rotation.x = 0.35;
       AL.rotation.x = -1.2; AR.rotation.x = -1.0;
@@ -1066,7 +1170,7 @@
       AL.rotation.x = -0.65 - s * 0.75;
       AR.rotation.x = -0.65 + s * 0.75;
       u.hip.rotation.x = -0.15;
-      u.hip.position.y = 0.94 + Math.abs(s) * 0.055;
+      u.hip.position.y = 0.98 + Math.abs(s) * 0.055;
       u.head.rotation.x = 0.14;
 
       e.z += e.speed * dt;
@@ -1093,7 +1197,7 @@
       L.knee.rotation.x = 0.6; R.knee.rotation.x = 0.3;
       AL.rotation.x = -1.5; AR.rotation.x = -1.3;
       u.hip.rotation.x = 0.05;
-      u.hip.position.y = 0.85;
+      u.hip.position.y = 0.9;
       u.head.rotation.x = -0.08;
 
       if (e.burst > 0) {
@@ -1106,7 +1210,7 @@
       var p = 1 - e.stateT / 0.9;
       var k = p < 0.3 ? p / 0.3 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
       u.hip.rotation.x = 1.2 * k;
-      u.hip.position.y = 0.94 - 0.5 * k;
+      u.hip.position.y = 0.98 - 0.52 * k;
       L.thigh.rotation.x = -0.5 * k; R.thigh.rotation.x = 0.4 * k;
       L.knee.rotation.x = 1.0 * k; R.knee.rotation.x = 0.8 * k;
       AL.rotation.x = -1.5 * k; AR.rotation.x = -1.5 * k;
@@ -1175,17 +1279,37 @@
 
     // his rifle: recoil and muzzle flash
     if (gunKick > 0) gunKick = Math.max(0, gunKick - dt * 5);
-    viewGun.position.z = -0.98 + gunKick * 0.1;
-    viewGun.rotation.x = 0.03 - gunKick * 0.12;
+    viewGun.position.z = -1.05 + gunKick * 0.08;
+    viewGun.rotation.x = 0.02 - gunKick * 0.1;
     if (gunFlashT > 0) { gunFlashT -= dt; gunFlash.visible = gunFlashT > 0; }
     else if (gunFlash.visible) gunFlash.visible = false;
 
-    // keep the field busy but never crowded
     var live = 0;
     for (var q = 0; q < enemies.length; q++) if (!enemies[q].dead) live++;
-    if (spawnQueue.length && live < 10) {
+
+    if (state === "between") {
+      betweenT += dt;
+      if (betweenT > 2.6) startStage(stageIdx + 1);
+      return;
+    }
+
+    // what the mission wants from the field right now
+    if (mission) {
       spawnT -= dt;
-      if (spawnT <= 0) { spawnEnemy(spawnQueue.shift()); spawnT = 0.7 + Math.random() * 0.7; }
+      if (mission.kind === "defend") {
+        stageT += dt;
+        if (spawnT <= 0 && live < 8) {
+          spawnT = Math.max(1.1, 2.7 - stageT * 0.025);
+          spawnEnemy(stageT > 9 && Math.random() < 0.24 ? "tank" : "soldier");
+        }
+        if (stageT >= mission.hold) { finishStage(); return; }
+      } else {
+        if (spawnT <= 0 && live < 6 && (stageKills + live) < mission.quota) {
+          spawnT = 1.0 + Math.random() * 0.9;
+          spawnEnemy(stageIdx >= 2 && Math.random() < 0.2 ? "tank" : "soldier");
+        }
+        if (stageKills >= mission.quota && !live) { finishStage(); return; }
+      }
     }
 
     for (var i = enemies.length - 1; i >= 0; i--) {
@@ -1206,21 +1330,12 @@
           shock(new THREE.Vector3(e.x, 0, e.z), 9);
           shakeAt(new THREE.Vector3(e.x, 0, e.z), 1);
         }
-        hurtLine(e.type === "tank" ? 18 : 7);
+        hurtLine(e.type === "tank" ? 15 : 5);
         killEnemy(e, i);
         if (state !== "play") return;
       }
     }
 
-    if (!spawnQueue.length && !live) {
-      if (betweenT === 0) {
-        if (wave >= WAVES) { endGame(true); return; }
-        betweenT = 0.0001;
-        toast(wave ? "الموجة خلصت — استعد" : "");
-      }
-      betweenT += dt;
-      if (betweenT > 4 && wave < WAVES) { resupply(); startWave(); }
-    }
   }
 
   /* ---------------------------------------------------------------- loop */
@@ -1238,16 +1353,15 @@
       var n = Math.ceil(countT - 0.3);
       if (n >= 1 && n !== countShown) { countShown = n; setCount(String(n)); }
       if (countT <= 0) {
-        state = "play";
         $("count").classList.add("hide");
-        startWave();
+        startStage(0);
       }
-    } else if (state === "play") {
+    } else if (state === "play" || state === "between") {
       acc += dt;
       var stp = 1 / 60, guard = 0;
       while (acc >= stp && guard < 8) {
         step(stp); acc -= stp; guard++;
-        if (state !== "play") break;
+        if (state !== "play" && state !== "between") break;
       }
       if (acc > stp * 2) acc = 0;
     }
@@ -1288,6 +1402,7 @@
 
   /* ---------------------------------------------------------------- go */
   resize();
+  updateMap();
   updateCam();
   updateAmmo();
   updateHud();
