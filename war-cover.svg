@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="حرب 3D">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#121a2e"/><stop offset=".45" stop-color="#463a52"/>
+  <stop offset=".72" stop-color="#a05c3c"/><stop offset="1" stop-color="#dda068"/>
+</linearGradient>
+<linearGradient id="sand" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#c79a63"/><stop offset="1" stop-color="#8a6238"/>
+</linearGradient>
+<linearGradient id="bag" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#c2a86f"/><stop offset="1" stop-color="#8b7443"/>
+</linearGradient>
+<radialGradient id="glow" cx="50%" cy="50%" r="50%">
+  <stop offset="0" stop-color="#ffb457" stop-opacity=".85"/><stop offset="1" stop-color="#ffb457" stop-opacity="0"/>
+</radialGradient>
+</defs>
+<rect width="800" height="450" fill="url(#sky)"/>
+<circle cx="590" cy="150" r="70" fill="url(#glow)"/>
+<path d="M0 205 Q140 180 300 202 Q470 226 620 198 Q710 182 800 200 L800 450 L0 450 Z" fill="#9a6b40" opacity=".6"/>
+<rect x="0" y="215" width="800" height="235" fill="url(#sand)"/>
+<g fill="#3a4034">
+  <rect x="150" y="196" width="120" height="34" rx="4"/>
+  <rect x="176" y="176" width="66" height="26" rx="4"/>
+  <rect x="238" y="182" width="70" height="9" rx="4"/>
+  <circle cx="172" cy="232" r="12"/><circle cx="204" cy="232" r="12"/><circle cx="236" cy="232" r="12"/>
+</g>
+<g fill="#2b2f26">
+  <rect x="560" y="200" width="110" height="30" rx="4"/>
+  <rect x="586" y="182" width="58" height="24" rx="4"/>
+  <rect x="500" y="188" width="64" height="8" rx="4"/>
+  <circle cx="580" cy="232" r="11"/><circle cx="610" cy="232" r="11"/><circle cx="640" cy="232" r="11"/>
+</g>
+<g fill="#4d5b3c">
+  <rect x="352" y="196" width="16" height="34" rx="6"/>
+  <circle cx="360" cy="188" r="9"/>
+  <rect x="378" y="196" width="16" height="34" rx="6"/>
+  <circle cx="386" cy="188" r="9"/>
+</g>
+<circle cx="430" cy="150" r="30" fill="none" stroke="#ffcc4d" stroke-width="3" opacity=".9"/>
+<circle cx="430" cy="150" r="4" fill="#ffcc4d"/>
+<path d="M430 112 v16 M430 172 v16 M392 150 h16 M452 150 h16" stroke="#ffcc4d" stroke-width="3" opacity=".9"/>
+<g fill="url(#bag)" stroke="#6f5a34" stroke-width="1.5">
+  <rect x="40" y="330" width="720" height="34" rx="16"/>
+  <rect x="60" y="372" width="680" height="34" rx="16"/>
+  <rect x="30" y="414" width="740" height="34" rx="16"/>
+</g>
+<text x="400" y="66" text-anchor="middle" font-family="system-ui,Tahoma,sans-serif" font-size="36" font-weight="800" fill="#fff3d0">حرب</text>
+<text x="400" y="98" text-anchor="middle" font-family="system-ui,Tahoma,sans-serif" font-size="19" font-weight="700" letter-spacing="4" fill="#ffcc4d">3D BATTLE</text>
+</svg>
