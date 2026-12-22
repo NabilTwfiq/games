@@ -416,7 +416,7 @@
     <div class="overlay" id="menu">
       <div class="dialog">
         <h2>حرب: المناطق</h2>
-        <p>امشي بجيشك، اقبض على المناطق، وادافع عنها. كل موجة العدو أكتر، وكل خمس موجات بيجي قائد.</p>
+        <p>امشي بجيشك، اقبض على المناطق، وادافع عنها. كل موجة العدو أكتر، وكل خمس موجات بيجي قائد. من الموجة الثالثة تبدأ طيارات الإنزال.</p>
         <div class="rows">
           <div class="row"><i>✥</i><span>عصاية تحت شمال: امشي في أي اتجاه</span></div>
           <div class="row"><i>↔</i><span>اسحب بره العصاية عشان تلف الكاميرا</span></div>
@@ -426,7 +426,7 @@
           <div class="row"><i>🛡️</i><span>دبابة العدو: لُف حولها واضرب ضهرها</span></div>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p style="margin-top:8px;font-size:.62rem;color:var(--muted)">أفضل نتيجة: <b id="bestMenu">0</b> · الإصدار 3.0</p>
+        <p style="margin-top:8px;font-size:.62rem;color:var(--muted)">أفضل نتيجة: <b id="bestMenu">0</b> · الإصدار 3.1</p>
       </div>
     </div>
 
@@ -898,7 +898,7 @@
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "3.0.0";
+  var VERSION = "3.1.0";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -1002,6 +1002,16 @@
         nz({ dur: 0.5, from: 760, to: 240, q: 0.7, gain: 0.2 });
         tn({ type: "sine", from: 92, to: 58, dur: 0.42, gain: 0.14 });
       },
+      far: function () { nz({ dur: 0.09, from: 1500, to: 420, q: 1.1, gain: 0.07 }); },
+      transport: function () {
+        nz({ dur: 2.4, from: 270, to: 190, q: 0.8, gain: 0.24 });
+        tn({ type: "sawtooth", from: 62, to: 52, dur: 2.2, gain: 0.15 });
+        tn({ type: "triangle", from: 124, to: 108, dur: 2.2, gain: 0.07 });
+      },
+      chute: function () {
+        nz({ dur: 0.34, from: 900, to: 260, q: 1.6, gain: 0.15 });
+        tn({ type: "sine", from: 300, to: 180, dur: 0.2, gain: 0.05 });
+      },
       hit: function () { tn({ type: "square", from: 1250, to: 820, dur: 0.045, gain: 0.09 }); },
       crit: function () { tn({ type: "square", from: 1700, to: 1300, dur: 0.06, gain: 0.12 }); nz({ dur: 0.05, from: 4200, q: 2, gain: 0.12 }); },
       ric: function () { tn({ type: "sawtooth", from: 2400, to: 900, dur: 0.09, gain: 0.1 }); },
@@ -1100,6 +1110,63 @@
       }
     }
     g.userData = { glow: glow, bombs: bombs, kind: kind };
+    return g;
+  }
+
+  /* ---------------------------------------------------------------- the transport */
+  function makeTransport() {
+    var g = new THREE.Group();
+    var bodyM = new THREE.MeshStandardMaterial({ color: 0x555c4c, roughness: 0.6, metalness: 0.45 });
+    var darkM = new THREE.MeshStandardMaterial({ color: 0x2a2d24, roughness: 0.8 });
+    var glassM = new THREE.MeshStandardMaterial({ color: 0x2b4c6b, roughness: 0.2, metalness: 0.7 });
+
+    var fus = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.62, 9.4, 10), bodyM);
+    fus.rotation.x = Math.PI / 2;
+    g.add(fus);
+    var nose = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 8), bodyM);
+    nose.position.z = 4.7; nose.scale.set(1, 1, 1.35); g.add(nose);
+    var cock = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 6), glassM);
+    cock.position.set(0, 0.46, 4.15); g.add(cock);
+    var wing = new THREE.Mesh(new THREE.BoxGeometry(13, 0.22, 2.2), bodyM);
+    wing.position.z = -0.4; g.add(wing);
+    var tail = new THREE.Mesh(new THREE.BoxGeometry(5, 0.18, 1.2), bodyM);
+    tail.position.z = -4.2; g.add(tail);
+    var fin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.2, 1.6), bodyM);
+    fin.position.set(0, 1.1, -4.2); g.add(fin);
+    for (var s = -1; s <= 1; s += 2) {
+      for (var e = 0; e < 2; e++) {
+        var nx = s * (2.1 + e * 2.5);
+        var nac = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.7, 8), darkM);
+        nac.rotation.x = Math.PI / 2;
+        nac.position.set(nx, -0.24, 0.2);
+        g.add(nac);
+        var prop = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.5, 0.1), darkM);
+        prop.position.set(nx, -0.24, 1.15);
+        g.add(prop);
+      }
+    }
+    g.userData = { kind: "transport" };
+    return g;
+  }
+
+  function makeCanopy(color) {
+    var g = new THREE.Group();
+    var dome = new THREE.Mesh(
+      new THREE.SphereGeometry(1.55, 10, 5, 0, TAU, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: color, roughness: 0.9, side: THREE.DoubleSide })
+    );
+    dome.position.y = 3.1;
+    dome.scale.set(1, 0.82, 1);
+    g.add(dome);
+    var lineM = new THREE.MeshBasicMaterial({ color: 0x24241f, transparent: true, opacity: 0.75 });
+    for (var i = 0; i < 4; i++) {
+      var a = i * Math.PI / 2 + Math.PI / 4;
+      var ln = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 3.0, 3), lineM);
+      ln.position.set(Math.cos(a) * 0.8, 1.6, Math.sin(a) * 0.8);
+      ln.rotation.z = Math.cos(a) * 0.26;
+      ln.rotation.x = -Math.sin(a) * 0.26;
+      g.add(ln);
+    }
     return g;
   }
 
@@ -1499,19 +1566,22 @@
   function refreshRect() { stageRect = stage.getBoundingClientRect(); }
 
   function enemyCenter(e) {
+    if (e.air) return new THREE.Vector3(e.x, e.y + 1.1, e.z);
+    if (e.type === "transport") return e.g.position.clone();
     if (e.type === "plane") return e.g.position.clone();
     return new THREE.Vector3(e.x, e.type === "boss" ? 2.2 : (e.type === "tank" ? 1.3 : 1.15), e.z);
   }
 
   function enemyDist(e) {
-    var ex = e.type === "plane" ? e.g.position.x : e.x;
-    var ez = e.type === "plane" ? e.g.position.z : e.z;
+    var ex = (e.type === "plane" || e.type === "transport") ? e.g.position.x : e.x;
+    var ez = (e.type === "plane" || e.type === "transport") ? e.g.position.z : e.z;
     return Math.hypot(ex - player.x, ez - player.z);
   }
 
-  function pickTarget(maxPx) {
+  function pickTarget(px, py, maxPx) {
     if (!stageRect) refreshRect();
-    var cx = stageRect.width / 2, cy = stageRect.height / 2;
+    var cx = (px === undefined || px === null) ? stageRect.width / 2 : px;
+    var cy = (py === undefined || py === null) ? stageRect.height / 2 : py;
     var best = null, bestScore = 1e9;
     for (var i = 0; i < enemies.length; i++) {
       var e = enemies[i];
@@ -1564,7 +1634,7 @@
     return d;
   }
 
-  function fire() {
+  function fire(px, py) {
     if (state !== "play") return;
     var w = WEAPONS[cur];
     if (!w.on) { toast("السلاح ده بيتفتح في الموجة " + w.unlock); return; }
@@ -1587,7 +1657,7 @@
     flash(muzzle, cur === "rpg" ? 0.6 : (cur === "pistol" ? 0.34 : 0.22), 0xffe6a8);
     if (w.kick >= 1.4) shake = Math.max(shake, 0.13);
 
-    var t = pickTarget();
+    var t = pickTarget(px, py);
     if (w.proj) { launchRocket(muzzle, t); updateAmmo(); return; }
 
     var f = fwd();
@@ -1771,7 +1841,7 @@
       var best = null, bd = 1e9;
       for (var j = 0; j < enemies.length; j++) {
         var e = enemies[j];
-        if (e.dead || e.type === "plane") continue;
+        if (e.dead || e.type === "plane" || e.air || e.type === "transport") continue;
         var d = Math.hypot(e.x - a.x, e.z - a.z);
         if (d < 32 && d < bd) { bd = d; best = e; }
       }
@@ -1955,12 +2025,24 @@
     if (type === "elite") return 120 * k;
     if (type === "tank") return 280 * k;
     if (type === "plane") return 95 * k;
+    if (type === "mg") return 140 * k;
+    if (type === "rpg") return 120 * k;
     return 900 * k;
   }
 
   function liveCount() {
     var n = 0;
     for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) n++;
+    return n;
+  }
+
+  // the transport only carries the drop; it does not hold the wave open
+  function waveRemaining() {
+    var n = waveQueue.length;
+    for (var i = 0; i < enemies.length; i++) {
+      var e = enemies[i];
+      if (!e.dead && e.type !== "transport") n++;
+    }
     return n;
   }
 
@@ -2026,14 +2108,238 @@
     return e;
   }
 
+  /* ---------------------------------------------------------------- airborne drop */
+  var paraCap = 4;
+  var dropT = 0;
+  var chuteCuts = 0;
+  var canopies = [];
+  var erockets = [];
+
+  function airParas() {
+    var n = 0;
+    for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead && enemies[i].air) n++;
+    return n;
+  }
+
+  function spawnDrop() {
+    if (airParas() >= paraCap) return false;
+    var dir = Math.random() < 0.5 ? 1 : -1;
+    var g = makeTransport();
+    var y = 12 + Math.random() * 2;
+    var z = clamp(player.z - 20 - Math.random() * 10, -96, 10);
+    g.position.set(-dir * 115, y, z);
+    g.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+    scene.add(g);
+    var count = Math.min(6, 2 + Math.floor(wave / 2));
+    var heavies = wave >= 4 ? (wave >= 7 ? 2 : 1) : 0;
+    var list = [];
+    for (var i = 0; i < heavies; i++) list.push(Math.random() < 0.5 ? "mg" : "rpg");
+    while (list.length < count) list.push("soldier");
+    var e = {
+      type: "transport", g: g, x: g.position.x, z: z, dir: dir, y: y,
+      speed: 25, hp: 260, maxHp: 260, dead: false, falling: false, fallT: 0,
+      list: list, jumps: list.length, jumpT: 0.2, wob: Math.random() * TAU, hitT: 0
+    };
+    enemies.push(e);
+    waveTotal += count;
+    AU.play("transport");
+    toast("إنزال جوي — طيارة معادية!");
+    return true;
+  }
+
+  function dropPara(sub, fromX, fromY, fromZ) {
+    var g = makeSoldier();
+    g.scale.setScalar(1.18);
+    g.position.set(fromX, fromY, fromZ);
+    if (sub === "rpg" || sub === "mg") {
+      var bandM = new THREE.MeshStandardMaterial({ color: sub === "rpg" ? 0xb8642a : 0x8a6a3a, roughness: 0.8 });
+      var band = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.32), bandM);
+      band.position.y = 1.22;
+      g.add(band);
+    }
+    scene.add(g);
+    var canopy = makeCanopy(sub === "rpg" ? 0xb8642a : (sub === "mg" ? 0x8a6a3a : 0x9c2b2b));
+    canopy.position.set(fromX, fromY, fromZ);
+    scene.add(canopy);
+    var e = {
+      type: "para", sub: sub, air: true, g: g, canopy: canopy,
+      x: fromX, y: fromY, z: fromZ, hp: enemyHp(sub, wave), maxHp: enemyHp(sub, wave),
+      vy: -3.3, phase: Math.random() * TAU, sway: 0.8 + Math.random() * 0.7,
+      driftX: clamp((player.x - fromX) * 0.13, -3, 3),
+      driftZ: clamp((player.z - fromZ) * 0.13, -3, 3),
+      state: "run", fireT: 1 + Math.random(), anim: Math.random() * 6,
+      dead: false, deadT: 0, hitT: 0, cut: false, fallV: 0
+    };
+    enemies.push(e);
+    return e;
+  }
+
+  function releaseCanopy(e) {
+    if (!e.canopy) return;
+    var c = e.canopy;
+    e.canopy = null;
+    canopies.push({ m: c, t: 0, vx: (Math.random() - 0.5) * 3.2, vz: (Math.random() - 0.5) * 3.2 });
+  }
+
+  function landPara(e) {
+    e.y = 0;
+    e.air = false;
+    e.g.position.y = 0;
+    e.g.rotation.x = 0;
+    e.g.rotation.z = 0;
+    releaseCanopy(e);
+    e.type = e.sub;
+    e.state = "run";
+    e.fireT = 0.8 + Math.random() * 1.2;
+    e.speed = e.sub === "mg" ? 4.2 : (e.sub === "rpg" ? 4.0 : 4.6);
+    if (fx.length < 70) puff(new THREE.Vector3(e.x, 0.2, e.z), 1.0);
+    AU.play("far");
+  }
+
+  function paraUpdate(e, dt) {
+    if (e.dead) {
+      if (e.air) {
+        e.fallV -= 24 * dt;
+        e.y += e.fallV * dt;
+        e.g.position.set(e.x, Math.max(0, e.y), e.z);
+        e.g.rotation.x += dt * 7;
+        e.g.rotation.z += dt * 5;
+        if (e.y <= 0) {
+          var p = new THREE.Vector3(e.x, 0.3, e.z);
+          puff(p, 1.2);
+          debris(p, 3, 3, 0.14);
+          e.gone = true;
+          scene.remove(e.g);
+        }
+      } else {
+        soldierUpdate(e, dt);
+      }
+      return;
+    }
+
+    e.y += e.vy * dt;
+    e.phase += dt * 2.3;
+    e.x = clamp(e.x + (e.driftX + Math.sin(e.phase) * e.sway) * dt, -46, 46);
+    e.z = clamp(e.z + e.driftZ * dt, -100, 20);
+    e.g.position.set(e.x, e.y, e.z);
+    e.g.rotation.y = Math.PI + Math.atan2(player.x - e.x, player.z - e.z);
+    e.g.rotation.z = Math.sin(e.phase) * 0.17;
+    e.g.rotation.x = Math.cos(e.phase * 0.8) * 0.1;
+    if (e.canopy) {
+      e.canopy.position.set(e.x, e.y, e.z);
+      e.canopy.rotation.z = Math.sin(e.phase) * 0.19;
+      e.canopy.rotation.x = Math.cos(e.phase * 0.7) * 0.12;
+    }
+    if (e.hitT > 0) e.hitT -= dt;
+    if (e.y <= 0.06) landPara(e);
+  }
+
+  function transportUpdate(e, dt) {
+    if (e.dead && !e.falling) e.falling = true;
+    if (e.falling) {
+      e.fallT += dt;
+      e.g.position.y -= (4 + e.fallT * 16) * dt;
+      e.g.rotation.z += dt * 1.7;
+      if (Math.random() < dt * 10) smoke(e.g.position.clone(), 1.0);
+      if (e.g.position.y <= 1.3) {
+        var p = e.g.position.clone().setY(1);
+        boom(p, 12, 0xffa53d);
+        shock(p.clone().setY(0), 16);
+        debris(p, 12, 10, 0.32);
+        smoke(p, 3);
+        shakeAt(p, 1.2);
+        AU.play("boom", true);
+        e.gone = true;
+        scene.remove(e.g);
+      }
+      return;
+    }
+
+    e.g.position.x += e.dir * e.speed * dt;
+    e.x = e.g.position.x;
+    e.g.rotation.z = Math.sin(elapsed * 1.6 + e.wob) * 0.05;
+    if (e.hitT > 0) e.hitT -= dt;
+
+    if (e.list && e.list.length && Math.abs(e.x - player.x) < 34) {
+      e.jumpT -= dt;
+      if (e.jumpT <= 0) {
+        e.jumpT = 0.3;
+        var sub = e.list.shift();
+        e.jumps = e.list.length;
+        var jx = player.x + (e.x - player.x) * 0.45 + (Math.random() - 0.5) * 3;
+        dropPara(sub, jx, e.g.position.y - 1.6, e.g.position.z + (Math.random() - 0.5) * 4);
+        AU.play("chute");
+      }
+    }
+    if (Math.abs(e.x) > 125) { e.gone = true; scene.remove(e.g); }
+  }
+
+  function stepCanopies(dt) {
+    for (var i = canopies.length - 1; i >= 0; i--) {
+      var c = canopies[i];
+      c.t += dt;
+      c.m.position.y -= dt * Math.max(0.35, 1.5 - c.t * 0.3);
+      c.m.position.x += c.vx * dt;
+      c.m.position.z += c.vz * dt;
+      c.m.rotation.z += dt * 0.5;
+      if (c.m.position.y < 0.25 || c.t > 5) {
+        scene.remove(c.m);
+        canopies.splice(i, 1);
+      }
+    }
+  }
+
+  function enemyRocket(from, target, dmg) {
+    var dir = new THREE.Vector3(target.x - from.x, target.y - from.y, target.z - from.z).normalize();
+    var m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({ color: 0xff8a3d }));
+    m.scale.setScalar(0.17);
+    m.position.copy(from);
+    scene.add(m);
+    erockets.push({ m: m, dir: dir, speed: 32, t: 0, dmg: dmg, target: target.clone() });
+  }
+
+  function stepERockets(dt) {
+    for (var i = erockets.length - 1; i >= 0; i--) {
+      var r = erockets[i];
+      r.t += dt;
+      r.m.position.addScaledVector(r.dir, r.speed * dt);
+      if (Math.random() < 0.45) smoke(r.m.position.clone(), 0.2);
+      if (r.m.position.distanceTo(r.target) > 1.4 && r.m.position.y > 0.3 && r.t <= 2.6) continue;
+      var p = r.m.position.clone();
+      boom(p, 4, 0xffa53d);
+      shock(new THREE.Vector3(p.x, 0, p.z), 6);
+      debris(p, 5, 5, 0.2);
+      shakeAt(p, 0.7);
+      AU.play("boom", false);
+      var pd = Math.hypot(player.x - p.x, player.z - p.z);
+      if (pd < 3.2) hurtLine(r.dmg);
+      else if (pd < 6) hurtLine(r.dmg * 0.4, true);
+      for (var ai = 0; ai < allies.length; ai++) {
+        var al = allies[ai];
+        if (al.dead) continue;
+        if (Math.hypot(al.x - p.x, al.z - p.z) < 3.2) { al.hp -= 40; if (al.hp <= 0) killAlly(al); }
+      }
+      scene.remove(r.m);
+      r.m.material.dispose();
+      erockets.splice(i, 1);
+    }
+  }
+
   /* ---------------------------------------------------------------- soldier */
   function soldierShoot(e) {
     var t = nearestTarget(e);
+    if (e.type === "rpg") {
+      var from0 = new THREE.Vector3(e.x, 1.4, e.z);
+      flash(from0, 0.42, 0xffd08a);
+      AU.play("shot", "rpg");
+      enemyRocket(from0, new THREE.Vector3(t.x, 1.2, t.z), 16);
+      return;
+    }
     var tip = new THREE.Vector3(e.x, 1.32, e.z);
     flash(tip, 0.4, 0xffe0a0);
     tracer(tip, new THREE.Vector3(t.x, 1.2, t.z), 0xffd27a, 0.05, 0.09);
     AU.play("far");
-    var chance = e.type === "elite" ? 0.3 : 0.2;
+    var chance = e.type === "elite" ? 0.3 : (e.type === "mg" ? 0.26 : 0.2);
     if (Math.random() < chance) {
       if (t.isPlayer) {
         puff(new THREE.Vector3(t.x, 1.3, t.z), 0.7);
@@ -2099,10 +2405,11 @@
       }
 
       e.fireT -= dt;
-      if (e.fireT <= 0 && d < 26) {
+      var reach = e.type === "rpg" ? 34 : (e.type === "mg" ? 30 : 26);
+      if (e.fireT <= 0 && d < reach) {
         e.state = "fire";
         e.stateT = (e.type === "elite" ? 1.0 : 0.85) + Math.random() * 0.7;
-        e.burst = (e.type === "elite" ? 3 : 2) + (Math.random() * 3 | 0);
+        e.burst = (e.type === "elite" ? 3 : 2) + (Math.random() * 3 | 0) + (e.type === "mg" ? 3 : 0);
         e.shotT = 0.05;
       }
     } else if (e.state === "fire") {
@@ -2446,8 +2753,28 @@
     kills++;
     supply += 6;
 
-    var base = { soldier: 100, elite: 160, tank: 320, plane: 400, boss: 3000 }[e.type] || 100;
+    var base = { soldier: 100, elite: 160, tank: 320, plane: 400, boss: 3000, para: 150, mg: 180, rpg: 220, transport: 500 }[e.type] || 100;
     score += Math.round(base * (1 + 0.15 * Math.max(0, wave - 1)));
+
+    if (e.type === "transport") {
+      e.falling = true;
+      e.fallT = 0;
+      AU.play("kill");
+      return;
+    }
+
+    if (e.air) {
+      // canopy cut: the chute drifts away and he drops
+      e.cut = true;
+      chuteCuts++;
+      releaseCanopy(e);
+      e.fallV = -1.5;
+      AU.play("chute");
+      var cp = new THREE.Vector3(e.x, e.y + 1.2, e.z);
+      spark(cp, 0xffe0a0);
+      dmgNum(cp, "!", "crit");
+      return;
+    }
 
     if (e.type === "plane") {
       e.falling = true;
@@ -2532,6 +2859,7 @@
     spawnT = 0.6;
     liveCap = Math.min(8, 4 + Math.floor(n / 2));
     artT = n >= 4 ? 6 : 0;
+    dropT = n >= 3 ? 5 : 0;
     for (var wk in WEAPONS) {
       var ww = WEAPONS[wk];
       if (!ww.on && n >= ww.unlock) {
@@ -2616,10 +2944,11 @@
       $("callTank").classList.toggle("off", sup < 140);
       lastHud.sup = sup;
     }
-    var left = waveQueue.length + liveCount();
+    var left = waveRemaining();
     if (force || left !== lastHud.left || waveTotal !== lastHud.total) {
-      $("waveleft").textContent = waveTotal ? ("باقي " + Math.max(0, left) + " من " + waveTotal) : "—";
-      var done = waveTotal ? (waveTotal - Math.max(0, left)) / waveTotal : 0;
+      var tot = Math.max(waveTotal, left);
+      $("waveleft").textContent = tot ? ("باقي " + Math.max(0, left) + " من " + tot) : "—";
+      var done = tot ? (tot - Math.max(0, left)) / tot : 0;
       $("wprogfill").style.width = Math.round(done * 100) + "%";
       lastHud.left = left;
       lastHud.total = waveTotal;
@@ -2707,6 +3036,12 @@
     shells = [];
     for (var r = 0; r < rockets.length; r++) { scene.remove(rockets[r].m); rockets[r].m.material.dispose(); }
     rockets = [];
+    for (var c = 0; c < canopies.length; c++) scene.remove(canopies[c].m);
+    canopies = [];
+    for (var er = 0; er < erockets.length; er++) { scene.remove(erockets[er].m); erockets[er].m.material.dispose(); }
+    erockets = [];
+    chuteCuts = 0;
+    dropT = 0;
 
     hp = BASE_HP;
     P.maxHp = BASE_HP; P.speed = 8.4; P.dmg = 1; P.rate = 1; P.armor = 0;
@@ -2933,11 +3268,14 @@
     drag.moved += Math.abs(dx);
     camYaw -= dx * 0.005;
   });
-  cv.addEventListener("pointerup", function () {
+  cv.addEventListener("pointerup", function (e) {
     if (!drag) return;
     var moved = drag.moved;
     drag = null;
-    if (moved < 12) fire();
+    if (moved < 12) {
+      var r = cv.getBoundingClientRect();
+      fire(e.clientX - r.left, e.clientY - r.top);
+    }
   });
   cv.addEventListener("pointercancel", function () { drag = null; });
 
@@ -3016,6 +3354,15 @@
         spawnT -= dt;
       }
 
+      if (wave >= 3) {
+        dropT -= dt;
+        if (dropT <= 0) {
+          if (airParas() >= paraCap) dropT = 4;
+          else if (spawnDrop()) dropT = Math.max(13, 28 - wave * 1.2);
+          else dropT = 4;
+        }
+      }
+
       if (wave >= 4 && !boss) {
         artT -= dt;
         if (artT <= 0) {
@@ -3030,6 +3377,8 @@
       if (e.gone) { enemies.splice(i, 1); continue; }
 
       if (e.type === "plane") { planeUpdate(e, dt); continue; }
+      if (e.type === "transport") { transportUpdate(e, dt); continue; }
+      if (e.type === "para") { paraUpdate(e, dt); continue; }
 
       if (e.dead) {
         if (e.type === "tank" || e.type === "boss") {
@@ -3050,8 +3399,10 @@
     }
 
     stepShells(dt);
+    stepERockets(dt);
+    stepCanopies(dt);
 
-    if (state === "play" && !waveQueue.length && liveCount() === 0) waveClear();
+    if (state === "play" && waveRemaining() === 0) waveClear();
   }
 
   /* ================================================================ loop */
@@ -3128,7 +3479,7 @@
           state: state, wave: wave, hp: Math.round(hp), maxHp: P.maxHp,
           score: score, best: best.score, supply: Math.floor(supply),
           kills: kills, shots: shots, hits: hits,
-          left: waveQueue.length + liveCount(), total: waveTotal,
+          left: waveRemaining(), total: waveTotal,
           px: Math.round(player.x * 10) / 10, pz: Math.round(player.z * 10) / 10,
           yaw: Math.round(camYaw * 100) / 100,
           allies: allyCount("soldier"), allyTanks: allyCount("tank"),
@@ -3158,6 +3509,25 @@
         return out;
       },
       options: function () { return offer.map(function (u) { return u.id; }); },
+      drop: function () { return spawnDrop(); },
+      paras: function () {
+        var out = [];
+        for (var i = 0; i < enemies.length; i++) {
+          var e = enemies[i];
+          if (e.type === "para" || e.air) {
+            var s = screenOf(enemyCenter(e));
+            out.push({
+              sub: e.sub || e.type, air: !!e.air, y: Math.round((e.y || 0) * 10) / 10,
+              hp: Math.round(e.hp), dead: !!e.dead, cut: !!e.cut,
+              sx: Math.round(s.x), sy: Math.round(s.y)
+            });
+          } else if (e.type === "transport") {
+            out.push({ sub: "transport", y: Math.round(e.g.position.y), jumps: e.jumps, dead: !!e.dead });
+          }
+        }
+        return out;
+      },
+      cuts: function () { return chuteCuts; },
       wipe: function () { for (var i = 0; i < enemies.length; i++) if (!enemies[i].dead) damage(enemies[i], 99999, "body", true); },
       hurt: function (n) { hurtLine(n); },
       teleport: function (x, z) { player.x = x; player.z = z; player.vx = 0; player.vz = 0; }
