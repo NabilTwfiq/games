@@ -191,7 +191,7 @@
           <div class="row"><i>▼</i><span>الفرامل</span></div>
           <div class="row"><i>!</i><span>خليك على الأسفلت: الرملة بتبطّأ العربية</span></div>
         </div>
-        <button id="start">يلا نبدأ السباق</button>
+        <button id="start" disabled>بنجهز اللعبة…</button>
       </div>
     </div>
 
@@ -1067,6 +1067,10 @@
   updateHud();
   requestAnimationFrame(frame);
 })();
+
+  /* The button the player saw while three.js was on its way. */
+  var sb = document.getElementById("start");
+  if (sb) { sb.disabled = false; sb.textContent = "يلا نبدأ السباق"; }
 </script>
 </body>
 </html>

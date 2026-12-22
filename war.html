@@ -232,7 +232,7 @@
           <div class="row"><i>🔫</i><span>الرشاش: سريع وقريب</span></div>
           <div class="row"><i>🚀</i><span>الصاروخ: بيفجّر الدبابة</span></div>
         </div>
-        <button id="start">يلا نبدأ</button>
+        <button id="start" disabled>بنجهز اللعبة…</button>
       </div>
     </div>
 
@@ -1409,6 +1409,10 @@
   updateHud();
   requestAnimationFrame(frame);
 })();
+
+  /* The button the player saw while three.js was on its way. */
+  var sb = document.getElementById("start");
+  if (sb) { sb.disabled = false; sb.textContent = "يلا نبدأ"; }
 </script>
 </body>
 </html>

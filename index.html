@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="ألعاب نبيل" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black" />
-<link rel="icon" type="image/png" sizes="192x192" href="/games/icon-192.png" />
+<link rel="icon" type="image/png" sizes="64x64" href="/games/favicon-64.png" />
 <link rel="apple-touch-icon" href="/games/apple-touch-icon.png" />
 <style>
   :root {
@@ -67,7 +67,7 @@
   <p class="lead">اختار لعبة من اللي تحت.</p>
   <div class="games">
     <a class="game" href="/games/war.html">
-      <span class="cover"><img src="/games/war-cover.svg" alt="حرب 3D" loading="lazy" /></span>
+      <span class="cover"><img src="/games/war-cover.svg" alt="حرب 3D" width="800" height="450" fetchpriority="high" decoding="async" /></span>
       <span class="body">
         <span class="name">حرب <span class="badge">جديد</span></span>
         <span class="desc">دافع عن خطك: دبابات وجنود جايين عليك، وفي إيدك قناصة ورشاش وصاروخ.</span>
@@ -75,7 +75,7 @@
       </span>
     </a>
     <a class="game" href="/games/cars.html">
-      <span class="cover"><img src="/games/cars-cover.svg" alt="عربيات 3D" loading="lazy" /></span>
+      <span class="cover"><img src="/games/cars-cover.svg" alt="عربيات 3D" width="800" height="450" decoding="async" /></span>
       <span class="body">
         <span class="name">عربيات</span>
         <span class="desc">سباق 3D على حلبة في الصحرا: ٣ لفّات و٣ عربيات بتنافسك، وبتتحكم باللمس.</span>
@@ -83,7 +83,7 @@
       </span>
     </a>
     <a class="game" href="/games/shift-scale/">
-      <span class="cover"><img src="/games/shift-scale/hero.webp" alt="ميزان الشيفت" loading="lazy" /></span>
+      <span class="cover"><img src="/games/cover-shift.webp" alt="ميزان الشيفت" width="780" height="439" decoding="async" /></span>
       <span class="body">
         <span class="name">ميزان الشيفت</span>
         <span class="desc">لعبة اتنين على موبايل واحد: واحد بيكتب شهادة الوزن، والتاني بيدوّر على الغش من الأرقام.</span>
@@ -91,7 +91,7 @@
       </span>
     </a>
     <a class="game" href="/games/chess/">
-      <span class="cover"><img src="/games/chess/cover.svg" alt="الشطرنج" loading="lazy" /></span>
+      <span class="cover"><img src="/games/chess/cover.svg" alt="الشطرنج" width="800" height="450" decoding="async" /></span>
       <span class="body">
         <span class="name">الشطرنج</span>
         <span class="desc">شطرنج بقوانينه كاملة: العب ضد الكمبيوتر بمستويات، أو اتنين على نفس الموبايل.</span>
@@ -100,7 +100,7 @@
     </a>
   </div>
   <div class="footer">نبيل توفيق بلس · ألعاب · <a href="/games/privacy.html" style="color:var(--muted);text-decoration:underline">سياسة الخصوصية</a></div>
-  <div class="ver" id="ver">v1.0.11</div>
+  <div class="ver" id="ver">v1.1.0</div>
 </div>
 <script id="games-app">
 (function () {
@@ -136,6 +136,15 @@
           });
         });
         reg.update().catch(function () {});
+        var ask = function () {
+          if (navigator.serviceWorker.controller) {
+            navigator.serviceWorker.controller.postMessage({ type: "FILL" });
+          }
+        };
+        setTimeout(function () {
+          if (window.requestIdleCallback) requestIdleCallback(ask, { timeout: 4000 });
+          else ask();
+        }, 2500);
       })
       .catch(function () { /* offline play is a bonus, never an error */ });
   });
