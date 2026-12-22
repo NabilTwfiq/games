@@ -137,9 +137,9 @@
         });
         reg.update().catch(function () {});
         var ask = function () {
-          if (navigator.serviceWorker.controller) {
-            navigator.serviceWorker.controller.postMessage({ type: "FILL" });
-          }
+          navigator.serviceWorker.ready.then(function (reg) {
+            if (reg.active) reg.active.postMessage({ type: "FILL" });
+          });
         };
         setTimeout(function () {
           if (window.requestIdleCallback) requestIdleCallback(ask, { timeout: 4000 });

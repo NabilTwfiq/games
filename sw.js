@@ -59,7 +59,6 @@ var REST = [
   "/games/shift-scale/",
   "/games/shift-scale/hero.webp",
   "/games/shift-scale/intro.jpg",
-  "/games/shift-scale/intro.mp4",
   "/games/shift-scale/icon-192.png",
   "/games/privacy.html"
 ];
