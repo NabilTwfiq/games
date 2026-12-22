@@ -74,8 +74,11 @@
     position: absolute; bottom: calc(12px + env(safe-area-inset-bottom));
     display: flex; gap: 10px; pointer-events: auto;
   }
-  .pad.steer { inset-inline-start: 12px; }
-  .pad.pedals { inset-inline-end: 12px; align-items: flex-end; }
+  /* The steering pad is pinned to the right and laid out left-to-right, so the
+     arrow drawn on the left really is the left turn and the one on the right
+     really is the right turn, whatever the page direction is. */
+  .pad.steer { right: 12px; direction: ltr; }
+  .pad.pedals { left: 12px; align-items: flex-end; }
   .btn {
     width: 74px; height: 74px; border-radius: 50%; display: grid; place-items: center;
     font-size: 1.5rem; line-height: 1; color: var(--text); padding: 0;
