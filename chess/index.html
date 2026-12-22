@@ -4,7 +4,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<title>الشطرنج · Chess</title>
+<title>الشطرنج 3D · Chess</title>
 <meta name="theme-color" content="#0d1220" />
 <meta name="application-name" content="الشطرنج" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -15,8 +15,8 @@
     --text: #eaf0ff; --muted: #9fb0d0; --accent: #ffcc4d; --ok: #4be0a8; --bad: #ff7096;
     --radius: 14px;
     --light: #eed9b0; --dark: #9c6f4a;
-    --board: min(calc(100vw - 20px), calc(100vh - 330px), 540px);
-    --pc-white: #fbfaf6; --pc-black: #14161c;
+    --stage: min(calc(100vw - 20px), calc(100vh - 300px), 560px);
+    --pc-white: #e8bc4f; --pc-black: #14161c;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; }
@@ -75,39 +75,41 @@
   .caps .pc { font-size: 1.15rem; }
   .caps .edge { font-size: .72rem; color: var(--ok); margin-inline-start: 6px; direction: ltr; }
 
+  /* The 3D stage: the WebGL canvas fills it, and the flat board is the
+     fallback on a phone that cannot draw 3D at all. */
+  .stage {
+    position: relative; width: var(--stage); aspect-ratio: 1 / 0.92; margin: 0 auto;
+    border-radius: 16px; overflow: hidden; touch-action: manipulation;
+    background: radial-gradient(120% 90% at 50% 0%, #1d2a49 0%, #131c31 45%, #0b1020 100%);
+    box-shadow: inset 0 0 46px #00000070, 0 10px 30px #00000055, 0 0 0 1px #00000040;
+  }
+  .stage canvas { display: block; width: 100%; height: 100%; touch-action: manipulation; }
+  .stage .note {
+    position: absolute; inset-inline: 8px; bottom: 8px; text-align: center; font-size: .72rem;
+    color: #9fb0d0cc; pointer-events: none;
+  }
+
+  /* fallback board (no WebGL) */
   .board {
-    width: var(--board); height: var(--board);
+    position: absolute; inset: 0; width: 100%; height: 100%;
     display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
-    direction: ltr; border-radius: 10px; overflow: hidden;
-    box-shadow: 0 10px 30px #00000055, 0 0 0 1px #00000033;
-    user-select: none; touch-action: manipulation;
+    direction: ltr; user-select: none;
   }
   .sq {
     position: relative; display: grid; place-items: center; cursor: pointer;
-    font-size: calc(var(--board) / 8 * .78); line-height: 1;
+    font-size: calc(var(--stage) / 8 * .78); line-height: 1;
   }
   .sq.l { background: var(--light); }
   .sq.d { background: var(--dark); }
-  .sq.last::before {
-    content: ""; position: absolute; inset: 0; background: #ffcc4d55; pointer-events: none;
-  }
-  .sq.sel::after {
-    content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none;
-  }
+  .sq.last::before { content: ""; position: absolute; inset: 0; background: #ffcc4d55; pointer-events: none; }
+  .sq.sel::after { content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none; }
   .sq.check::before {
     content: ""; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(circle at 50% 50%, #ff2d5e88 0%, #ff2d5e33 55%, transparent 72%);
   }
-  .sq .hint {
-    position: absolute; width: 26%; height: 26%; border-radius: 50%;
-    background: #1c3d2b66; pointer-events: none;
-  }
-  .sq .ring {
-    position: absolute; inset: 6%; border-radius: 50%; border: 4px solid #1c3d2b66; pointer-events: none;
-  }
-  .sq .co {
-    position: absolute; font-size: .58em; font-weight: 700; color: #00000055; pointer-events: none;
-  }
+  .sq .hint { position: absolute; width: 26%; height: 26%; border-radius: 50%; background: #1c3d2b66; pointer-events: none; }
+  .sq .ring { position: absolute; inset: 6%; border-radius: 50%; border: 4px solid #1c3d2b66; pointer-events: none; }
+  .sq .co { position: absolute; font-size: .58em; font-weight: 700; color: #00000055; pointer-events: none; }
   .sq.l .co { color: #6b4a2f88; }
   .sq .co.f { inset-inline-end: 3px; bottom: 0; }
   .sq .co.r { inset-inline-start: 3px; top: 0; }
@@ -144,16 +146,13 @@
   .dialog p { margin: 0 0 14px; color: var(--muted); font-size: .88rem; }
   .dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
-  .promo button {
-    padding: 6px 0; font-size: calc(var(--board) / 8 * .6); line-height: 1.1;
-    background: var(--panel2);
-  }
+  .promo button { padding: 6px 0; font-size: calc(var(--stage) / 8 * .6); line-height: 1.1; background: var(--panel2); }
   .promo button .pc { font-size: 1em; }
   .footer { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 14px; }
   .ver { text-align: center; color: #5c6a8a; font-size: .68rem; margin-top: 6px; direction: ltr; }
 
   @media (min-width: 900px) {
-    :root { --board: min(58vh, 560px); }
+    :root { --stage: min(62vh, 560px); }
     .wrap { max-width: 960px; }
     .play { display: grid; grid-template-columns: auto 320px; gap: 22px; align-items: start; }
     .sidecol { padding-top: 42px; }
@@ -168,7 +167,7 @@
 <div class="wrap">
   <header>
     <a class="back" href="/games/" aria-label="كل الألعاب">›</a>
-    <h1>الشطرنج<small>Chess</small></h1>
+    <h1>الشطرنج <span style="color:var(--accent)">3D</span><small>Chess</small></h1>
     <button class="icon" id="sound" aria-pressed="false" title="الصوت">🔇</button>
   </header>
 
@@ -189,8 +188,8 @@
     </div>
     <div class="card">
       <h2>اتنين على نفس الموبايل</h2>
-      <p class="muted">كل واحد بيلعب دوره على نفس الشاشة، واللوحة بتقلب لوحدها فاللي عليه الدور بيلاقي قطعه تحت إيده.</p>
-      <label class="switch"><input type="checkbox" id="flip2p" checked /> اقلب اللوحة مع الدور</label>
+      <p class="muted">كل واحد بيلعب دوره على نفس الشاشة، والطاولة بتلف لوحدها فاللي عليه الدور بيلاقي قطعه تحت إيده.</p>
+      <label class="switch"><input type="checkbox" id="flip2p" checked /> اقلب الطاولة مع الدور</label>
       <button class="primary big" id="start-two">ابدأ اللعب</button>
     </div>
   </section>
@@ -204,7 +203,10 @@
           <div class="checkflag hide" id="checkflag">كش!</div>
         </div>
         <div class="caps" id="caps-top"></div>
-        <div class="board" id="board"></div>
+        <div class="stage" id="stage">
+          <canvas id="gl"></canvas>
+          <div class="board hide" id="board"></div>
+        </div>
         <div class="caps" id="caps-bottom"></div>
         <div class="controls">
           <button class="ghost" id="undo">↩ تراجع</button>
@@ -219,13 +221,14 @@
   </section>
 
   <div class="footer">الشطرنج · نبيل توفيق بلس</div>
-  <div class="ver" id="ver">v1.0.3</div>
+  <div class="ver" id="ver">v1.0.4</div>
 </div>
 
 <div class="overlay hide" id="overlay"><div class="dialog" id="dialog"></div></div>
 
 <noscript><div class="wrap"><p>اللعبة محتاجة JavaScript شغال في المتصفح.</p></div></noscript>
 
+<script src="/games/chess/three.min.js"></script>
 <script src="/games/chess/engine.js"></script>
 <script id="chess-ui">
 (function () {
@@ -254,6 +257,7 @@
   };
 
   var boardEl = $("board");
+  var stageEl = $("stage");
   var soundOn = false;
   try { soundOn = localStorage.getItem("chess_sound") === "on"; } catch (e) { soundOn = false; }
 
@@ -298,6 +302,11 @@
   });
 
   // ---------------------------------------------------------------- board
+  function pieceHtml(p) {
+    var white = C.isWhite(p);
+    return '<span class="pc ' + (white ? "w" : "b") + '">' + GLYPH[String(p).toUpperCase()] + "</span>";
+  }
+
   function squareOrder() {
     var out = [];
     var r, f;
@@ -309,12 +318,9 @@
     return out;
   }
 
-  function pieceHtml(p) {
-    var white = C.isWhite(p);
-    return '<span class="pc ' + (white ? "w" : "b") + '">' + GLYPH[String(p).toUpperCase()] + "</span>";
-  }
-
-  function render() {
+  // The flat board is only used when the phone cannot draw the 3D one.
+  function renderFlat() {
+    boardEl.classList.remove("hide");
     var order = squareOrder();
     var html = "";
     var kingSq = -1;
@@ -337,17 +343,625 @@
           break;
         }
       }
-      // Coordinates only on an empty edge square, so they never sit on a piece.
       if (!p && i >= 56) inner += '<span class="co f">' + "abcdefgh".charAt(f) + "</span>";
       if (!p && i % 8 === 0) inner += '<span class="co r">' + (r + 1) + "</span>";
       html += '<div class="' + cls + '" data-sq="' + sq + '" role="gridcell">' + inner + "</div>";
     }
     boardEl.innerHTML = html;
+  }
+
+  function render() {
+    if (V3.ok) { boardEl.classList.add("hide"); V3.sync(); }
+    else renderFlat();
     paintStatus();
     paintCaptured();
     paintMoves();
   }
 
+  // ---------------------------------------------------------------- 3D view
+  // The board and the pieces are drawn by three.js in perspective: a real
+  // table with modelled pieces, one light above it and its shadow on the
+  // squares. A phone that cannot draw it gets the flat board instead, so the
+  // game is never lost to a missing WebGL.
+  var V3 = { ok: false };
+  (function () {
+    var T = window.THREE;
+    if (!T) {
+      // No three.js on this phone: every view call does nothing and the flat
+      // board in the same page takes over.
+      V3.init = function () { return false; };
+      V3.sync = V3.rebuild = V3.animate = V3.setOrientation = V3.resize = V3.mark = function () {};
+      V3.pick = function () { return -1; };
+      V3.screenOf = function () { return null; };
+      V3.count = function () { return 0; };
+      return;
+    }
+
+    var renderer, scene, camera, raycaster, ndc;
+    var tableGroup, pieceRoot, hlGroup;
+    var squares = new Array(64);
+    var pieces = new Array(64);       // sq -> piece group
+    var geoCache = {};
+    var matWhite, matBlack, matBoard, matLightSq, matDarkSq, matFrame;
+    var tweens = [];
+    var dirty = true;
+    var boardSpin = null;             // the table turning for the other player
+    var elevation = 0.98;             // radians above the table
+    var PIECE_SCALE = 1.36;           // a piece stands a bit taller than its square
+    var fitBox = null;
+
+    // A piece is a turned profile: radius and height pairs, revolved around Y.
+    var PROFILE = {
+      P: [[0, 0], [.20, 0], [.20, .045], [.135, .08], [.105, .15], [.10, .195], [.15, .24], [.10, .27], [.125, .30], [.16, .35], [.145, .40], [.08, .43], [0, .44]],
+      R: [[0, 0], [.215, 0], [.215, .05], [.15, .09], [.13, .12], [.125, .33], [.15, .37], [.205, .40], [.205, .455], [.17, .455], [.17, .50], [0, .50]],
+      N: [[0, 0], [.215, 0], [.215, .05], [.15, .09], [.13, .13], [.125, .175], [0, .18]],
+      B: [[0, 0], [.21, 0], [.21, .05], [.145, .09], [.11, .17], [.13, .27], [.175, .36], [.155, .42], [.10, .45], [.075, .48], [.105, .515], [.115, .545], [.07, .57], [0, .585]],
+      Q: [[0, 0], [.23, 0], [.23, .05], [.16, .095], [.12, .19], [.145, .32], [.185, .40], [.17, .46], [.115, .49], [.15, .525], [.16, .56], [.10, .585], [.115, .615], [.085, .64], [0, .65]],
+      K: [[0, 0], [.24, 0], [.24, .05], [.165, .10], [.125, .20], [.15, .34], [.195, .42], [.18, .48], [.12, .51], [.155, .545], [.165, .585], [.105, .61], [.12, .64], [.09, .665], [0, .675]]
+    };
+
+    function lathe(type) {
+      var pts = PROFILE[type].map(function (p) { return new T.Vector2(p[0], p[1]); });
+      return new T.LatheGeometry(pts, 28);
+    }
+
+    function knightHead() {
+      var s = new T.Shape();
+      s.moveTo(-0.14, 0.16);
+      s.bezierCurveTo(-0.19, 0.26, -0.14, 0.37, -0.05, 0.42);
+      s.lineTo(-0.01, 0.53);
+      s.lineTo(0.05, 0.44);
+      s.lineTo(0.15, 0.455);
+      s.bezierCurveTo(0.25, 0.44, 0.27, 0.33, 0.20, 0.27);
+      s.lineTo(0.10, 0.235);
+      s.lineTo(0.13, 0.17);
+      s.lineTo(-0.14, 0.16);
+      var g = new T.ExtrudeGeometry(s, { depth: 0.20, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 2, curveSegments: 8 });
+      g.translate(0, 0, -0.10);
+      return g;
+    }
+
+    function pieceGeometry(type) {
+      if (geoCache[type]) return geoCache[type];
+      var g = lathe(type);
+      geoCache[type] = g;
+      return g;
+    }
+
+    function makePiece(type, color) {
+      var g = new T.Group();
+      var mat = color === "w" ? matWhite : matBlack;
+      var body = new T.Mesh(pieceGeometry(type), mat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      g.add(body);
+
+      if (type === "N") {
+        var head = new T.Mesh(geoCache.Nhead || (geoCache.Nhead = knightHead()), mat);
+        head.castShadow = true;
+        g.add(head);
+        // Knights look at the other side.
+        g.rotation.y = color === "w" ? Math.PI / 2 : -Math.PI / 2;
+      }
+      if (type === "R") {
+        var merlon = new T.BoxGeometry(0.10, 0.075, 0.10);
+        for (var i = 0; i < 6; i++) {
+          var a = (i / 6) * Math.PI * 2;
+          var m = new T.Mesh(merlon, mat);
+          m.position.set(Math.cos(a) * 0.155, 0.515, Math.sin(a) * 0.155);
+          m.castShadow = true;
+          g.add(m);
+        }
+      }
+      if (type === "Q") {
+        var ball = new T.SphereGeometry(0.045, 12, 10);
+        for (var j = 0; j < 7; j++) {
+          var b = (j / 7) * Math.PI * 2;
+          var s = new T.Mesh(ball, mat);
+          s.position.set(Math.cos(b) * 0.135, 0.655, Math.sin(b) * 0.135);
+          s.castShadow = true;
+          g.add(s);
+        }
+      }
+      if (type === "K") {
+        var v = new T.BoxGeometry(0.05, 0.20, 0.05);
+        var cross = new T.Mesh(v, mat);
+        cross.position.set(0, 0.775, 0);
+        cross.castShadow = true;
+        g.add(cross);
+        var h = new T.Mesh(new T.BoxGeometry(0.14, 0.05, 0.05), mat);
+        h.position.set(0, 0.795, 0);
+        h.castShadow = true;
+        g.add(h);
+      }
+      g.userData.type = type;
+      g.userData.color = color;
+      g.scale.setScalar(PIECE_SCALE);
+      return g;
+    }
+
+    function sqXZ(sq) { return { x: (sq & 7) - 3.5, z: 3.5 - (sq >> 3) }; }
+
+    function buildTable() {
+      tableGroup = new T.Group();
+      scene.add(tableGroup);
+
+      matBoard = new T.MeshStandardMaterial({ color: 0x1b120c, roughness: 0.6, metalness: 0.18 });
+      matFrame = new T.MeshStandardMaterial({ color: 0x0c0806, roughness: 0.75, metalness: 0.12 });
+      matLightSq = new T.MeshStandardMaterial({ color: 0xd6bd97, roughness: 0.6, metalness: 0.04 });
+      matDarkSq = new T.MeshStandardMaterial({ color: 0x6d472c, roughness: 0.6, metalness: 0.04 });
+
+      var slab = new T.Mesh(new T.BoxGeometry(9.02, 0.42, 9.02), matBoard);
+      slab.position.y = -0.21;
+      slab.receiveShadow = true;
+      tableGroup.add(slab);
+
+      var rim = new T.Mesh(new T.BoxGeometry(9.34, 0.20, 9.34), matFrame);
+      rim.position.y = -0.44;
+      rim.receiveShadow = true;
+      tableGroup.add(rim);
+
+      var plane = new T.PlaneGeometry(1, 1);
+      for (var sq = 0; sq < 64; sq++) {
+        var f = sq & 7, r = sq >> 3;
+        var light = (f + r) % 2 === 1;
+        var m = new T.Mesh(plane, light ? matLightSq : matDarkSq);
+        var p = sqXZ(sq);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(p.x, 0.002, p.z);
+        m.receiveShadow = true;
+        m.userData.sq = sq;
+        squares[sq] = m;
+        tableGroup.add(m);
+      }
+
+      pieceRoot = new T.Group();
+      tableGroup.add(pieceRoot);
+      hlGroup = new T.Group();
+      tableGroup.add(hlGroup);
+    }
+
+    // A soft studio for the metal to reflect: bright above, dark below.
+    function makeEnvironment() {
+      var cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 64;
+      var ctx = cv.getContext("2d");
+      // A dark room with one bright softbox overhead: that is what makes gold
+      // look gold and black look like polished lacquer.
+      ctx.fillStyle = "#0a0c12";
+      ctx.fillRect(0, 0, 128, 64);
+      var band = ctx.createLinearGradient(0, 0, 0, 30);
+      band.addColorStop(0.0, "#ffffff00");
+      band.addColorStop(0.25, "#ffffff");
+      band.addColorStop(0.55, "#cfd9ea");
+      band.addColorStop(1.0, "#ffffff00");
+      ctx.fillStyle = band;
+      ctx.fillRect(0, 0, 128, 30);
+      var spot = ctx.createRadialGradient(40, 14, 1, 40, 14, 22);
+      spot.addColorStop(0, "#ffffff");
+      spot.addColorStop(0.5, "#ffffff88");
+      spot.addColorStop(1, "#ffffff00");
+      ctx.fillStyle = spot;
+      ctx.fillRect(0, 0, 128, 40);
+      var floor = ctx.createLinearGradient(0, 44, 0, 64);
+      floor.addColorStop(0, "#2a3140");
+      floor.addColorStop(1, "#05070c");
+      ctx.fillStyle = floor;
+      ctx.fillRect(0, 44, 128, 20);
+      var tex = new T.CanvasTexture(cv);
+      tex.mapping = T.EquirectangularReflectionMapping;
+      var pmrem = new T.PMREMGenerator(renderer);
+      var env = pmrem.fromEquirectangular(tex).texture;
+      tex.dispose();
+      pmrem.dispose();
+      return env;
+    }
+
+    function buildLights() {
+      var hemi = new T.HemisphereLight(0xa8c0f0, 0x201608, 0.30);
+      scene.add(hemi);
+
+      var key = new T.DirectionalLight(0xfff2da, 1.45);
+      key.position.set(-5.5, 11, 6.5);
+      key.castShadow = true;
+      key.shadow.mapSize.width = 1024;
+      key.shadow.mapSize.height = 1024;
+      key.shadow.camera.left = -8;
+      key.shadow.camera.right = 8;
+      key.shadow.camera.top = 8;
+      key.shadow.camera.bottom = -8;
+      key.shadow.camera.near = 1;
+      key.shadow.camera.far = 30;
+      key.shadow.bias = -0.0015;
+      key.shadow.normalBias = 0.02;
+      scene.add(key);
+
+      var fill = new T.DirectionalLight(0x8fa8ff, 0.55);
+      fill.position.set(6, 5, -7);
+      scene.add(fill);
+    }
+
+    // Fit the whole table (and the tallest piece) inside the viewport.
+    function fitCamera() {
+      if (!renderer) return;
+      var w = stageEl.clientWidth || 320;
+      var h = stageEl.clientHeight || 320;
+      renderer.setSize(w, h, false);
+      camera.aspect = w / h;
+      var dir = new T.Vector3(0, Math.sin(elevation), Math.cos(elevation)).normalize();
+      var target = new T.Vector3(0, 0.10, 0.15);
+      var corners = [];   // the playing surface: this is what must fit
+      var frame = [];     // the whole table, slab and tallest piece included
+      [-4.80, 4.80].forEach(function (x) {
+        [-4.80, 4.80].forEach(function (z) {
+          corners.push(new T.Vector3(x, 0, z));
+          [-0.58, 0, 1.15].forEach(function (y) { frame.push(new T.Vector3(x, y, z)); });
+        });
+      });
+      var up = new T.Vector3(0, Math.cos(elevation), -Math.sin(elevation)).normalize();
+      var d = 18;
+      for (var pass = 0; pass < 16; pass++) {
+        camera.position.copy(target).addScaledVector(dir, d);
+        camera.lookAt(target);
+        camera.updateMatrixWorld(true);
+        camera.updateProjectionMatrix();
+        var worst = 0, lo = 1, hi = -1;
+        for (var i = 0; i < corners.length; i++) {
+          var v = corners[i].clone().project(camera);
+          worst = Math.max(worst, Math.abs(v.x), Math.abs(v.y));
+        }
+        for (var j = 0; j < frame.length; j++) {
+          var f = frame[j].clone().project(camera);
+          lo = Math.min(lo, f.y);
+          hi = Math.max(hi, f.y);
+        }
+        if (!worst) break;
+        var need = worst / 0.90;
+        var settled = Math.abs(need - 1) < 0.004;
+        d *= need;
+        // A tilted table leans away from the camera, so its box is not centred:
+        // slide the look-at point until it is.
+        var off = (lo + hi) / 2;
+        target.addScaledVector(up, off * d * Math.tan(camera.fov * Math.PI / 360));
+        if (settled && Math.abs(off) < 0.01) break;
+      }
+      d *= 1.02;   // a little air for the pieces at the far edge
+      camera.position.copy(target).addScaledVector(dir, d);
+      camera.lookAt(target);
+      dirty = true;
+    }
+
+    function resize() { if (V3.ok) fitCamera(); }
+
+    function clearGroup(g) {
+      while (g.children.length) g.remove(g.children[0]);
+    }
+
+    // --- highlights: last move, selection, legal targets, a king in check
+    function hlMaterial(color, opacity) {
+      return new T.MeshBasicMaterial({ color: color, transparent: true, opacity: opacity, depthWrite: false });
+    }
+    var planeGeo, discGeo, ringGeo;
+    function paintHighlights() {
+      clearGroup(hlGroup);
+      if (!S.pos) return;
+      planeGeo = planeGeo || new T.PlaneGeometry(0.98, 0.98);
+      discGeo = discGeo || new T.CircleGeometry(0.17, 20);
+      ringGeo = ringGeo || new T.RingGeometry(0.34, 0.44, 24);
+
+      function tile(sq, color, opacity, y) {
+        var m = new T.Mesh(planeGeo, hlMaterial(color, opacity));
+        var p = sqXZ(sq);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(p.x, y, p.z);
+        hlGroup.add(m);
+      }
+
+      if (S.last) {
+        tile(S.last.f, 0xffcc4d, 0.34, 0.004);
+        tile(S.last.t, 0xffcc4d, 0.44, 0.004);
+      }
+      if (S.sel >= 0) {
+        tile(S.sel, 0x2fd7ff, 0.50, 0.006);
+        var sp = sqXZ(S.sel);
+        var ring = new T.Mesh(new T.RingGeometry(0.44, 0.49, 28), hlMaterial(0x2fd7ff, 1));
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(sp.x, 0.010, sp.z);
+        hlGroup.add(ring);
+      }
+
+      for (var i = 0; i < S.targets.length; i++) {
+        var to = S.targets[i].to;
+        var p = sqXZ(to);
+        var isCap = !!(S.pos.b[to] || S.targets[i].move.flags === "ep");
+        var m = new T.Mesh(isCap ? ringGeo : discGeo, hlMaterial(isCap ? 0xff3d6e : 0x14b98d, 1));
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(p.x, 0.012, p.z);
+        hlGroup.add(m);
+      }
+
+      if (!S.over && C.inCheck(S.pos, S.pos.t)) {
+        tile(C.kingSquare(S.pos, S.pos.t), 0xff2d5e, 0.55, 0.008);
+      }
+    }
+
+    // --- pieces
+    function placePiece(group, sq) {
+      var p = sqXZ(sq);
+      group.position.x = p.x;
+      group.position.z = p.z;
+      group.userData.sq = sq;
+    }
+
+    function dropPieces() {
+      clearGroup(pieceRoot);
+      for (var i = 0; i < 64; i++) pieces[i] = null;
+    }
+
+    function rebuildPieces() {
+      dropPieces();
+      if (!S.pos) return;
+      for (var sq = 0; sq < 64; sq++) {
+        var p = S.pos.b[sq];
+        if (!p) continue;
+        var type = String(p).toUpperCase();
+        var color = C.isWhite(p) ? "w" : "b";
+        var g = makePiece(type, color);
+        placePiece(g, sq);
+        pieceRoot.add(g);
+        pieces[sq] = g;
+      }
+      dirty = true;
+    }
+
+    // Bring the scene to whatever the position says. Anything already standing
+    // on its square is left alone, so a piece mid-move is never snapped.
+    function syncPieces() {
+      if (!S.pos) return;
+      var seen = {};
+      for (var sq = 0; sq < 64; sq++) {
+        var p = S.pos.b[sq];
+        var have = pieces[sq];
+        var type = p ? String(p).toUpperCase() : null;
+        var color = p ? (C.isWhite(p) ? "w" : "b") : null;
+        if (p) {
+          if (have && have.userData.anim) { seen[sq] = true; continue; }
+          if (!have || have.userData.type !== type || have.userData.color !== color) {
+            if (have) pieceRoot.remove(have);
+            have = makePiece(type, color);
+            pieceRoot.add(have);
+            pieces[sq] = have;
+          }
+          if (!have.userData.anim) placePiece(have, sq);
+          seen[sq] = true;
+        } else if (have && !have.userData.anim) {
+          pieceRoot.remove(have);
+          pieces[sq] = null;
+        }
+      }
+      // Pieces left over on squares the position says are empty (a capture that
+      // was animated but never cleaned up).
+      for (var k = 0; k < 64; k++) {
+        var g = pieces[k];
+        if (g && !g.userData.anim && !S.pos.b[k] && !seen[k]) {
+          pieceRoot.remove(g);
+          pieces[k] = null;
+        }
+      }
+      dirty = true;
+    }
+
+    function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+
+    function tween(from, to, dur, apply, done) {
+      var t = { from: from, to: to, dur: dur, apply: apply, done: done, start: 0 };
+      tweens.push(t);
+      return t;
+    }
+
+    function now() { return (window.performance && performance.now) ? performance.now() : Date.now(); }
+
+    function stepTweens(t) {
+      for (var i = tweens.length - 1; i >= 0; i--) {
+        var tw = tweens[i];
+        if (!tw.start) tw.start = t;
+        var p = tw.dur <= 0 ? 1 : Math.min(1, (t - tw.start) / tw.dur);
+        tw.apply(p);
+        dirty = true;
+        if (p >= 1) {
+          tweens.splice(i, 1);
+          if (tw.done) tw.done();
+        }
+      }
+    }
+
+    // A move seen on the table: the piece walks to its square, the piece it
+    // takes sinks away, and a castling rook comes along.
+    function animateMove(before, move, after) {
+      var g = pieces[move.f];
+      if (!g) { rebuildPieces(); return; }
+      var white = C.isWhite(before.b[move.f]);
+      var capSq = null;
+      if (move.flags === "ep") capSq = move.t + (white ? -8 : 8);
+      else if (move.cap) capSq = move.t;
+
+      if (capSq !== null && pieces[capSq]) {
+        var dead = pieces[capSq];
+        pieces[capSq] = null;
+        dead.userData.anim = true;
+        tween(0, 1, 220, function (p) {
+          var s = Math.max(0.001, 1 - p);
+          dead.scale.setScalar(s);
+          dead.position.y = -0.28 * p;
+        }, function () { pieceRoot.remove(dead); });
+      }
+
+      var from = sqXZ(move.f), to = sqXZ(move.t);
+      var lift = String(before.b[move.f]).toUpperCase() === "N" ? 0.55 : 0.32;
+      pieces[move.f] = null;
+      pieces[move.t] = g;
+      g.userData.anim = true;
+      g.userData.sq = move.t;
+      tween(0, 1, 300, function (p) {
+        var e = ease(p);
+        g.position.x = from.x + (to.x - from.x) * e;
+        g.position.z = from.z + (to.z - from.z) * e;
+        g.position.y = Math.sin(Math.PI * p) * lift;
+      }, function () {
+        g.position.y = 0;
+        g.userData.anim = false;
+        if (move.promo) swapPromoted(g, move, after);
+        placePiece(g, move.t);
+        syncPieces();
+      });
+
+      if (move.flags === "castle") {
+        var rookFrom = move.t === 6 ? 7 : move.t === 2 ? 0 : move.t === 62 ? 63 : 56;
+        var rookTo = move.t === 6 ? 5 : move.t === 2 ? 3 : move.t === 62 ? 61 : 59;
+        var rook = pieces[rookFrom];
+        if (rook) {
+          var rf = sqXZ(rookFrom), rt = sqXZ(rookTo);
+          pieces[rookFrom] = null;
+          pieces[rookTo] = rook;
+          rook.userData.anim = true;
+          tween(0, 1, 330, function (p) {
+            var e = ease(p);
+            rook.position.x = rf.x + (rt.x - rf.x) * e;
+            rook.position.z = rf.z + (rt.z - rf.z) * e;
+          }, function () {
+            rook.userData.anim = false;
+            placePiece(rook, rookTo);
+          });
+        }
+      }
+      dirty = true;
+    }
+
+    function swapPromoted(g, move, after) {
+      var type = String(move.promo).toUpperCase();
+      var color = C.isWhite(after.b[move.t]) ? "w" : "b";
+      var fresh = makePiece(type, color);
+      fresh.position.copy(g.position);
+      pieceRoot.remove(g);
+      pieceRoot.add(fresh);
+      pieces[move.t] = fresh;
+    }
+
+    function setOrientation(orient, animate) {
+      if (!tableGroup) return;
+      var target = orient === "w" ? 0 : Math.PI;
+      if (!animate) { tableGroup.rotation.y = target; dirty = true; return; }
+      var start = tableGroup.rotation.y;
+      var delta = target - start;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      tween(0, 1, 460, function (p) {
+        tableGroup.rotation.y = start + delta * ease(p);
+      }, function () { tableGroup.rotation.y = target; });
+    }
+
+    function loop(t) {
+      if (!V3.ok) return;
+      stepTweens(t || now());
+      if (dirty) {
+        dirty = false;
+        renderer.render(scene, camera);
+      }
+    }
+
+    function pick(clientX, clientY) {
+      var rect = renderer.domElement.getBoundingClientRect();
+      if (!rect.width || !rect.height) return -1;
+      ndc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      ndc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(ndc, camera);
+
+      var hits = raycaster.intersectObjects(pieceRoot.children, true);
+      for (var i = 0; i < hits.length; i++) {
+        var o = hits[i].object;
+        while (o && o !== pieceRoot && o.userData.sq === undefined) o = o.parent;
+        if (o && o !== pieceRoot && o.userData.sq !== undefined) return o.userData.sq;
+      }
+      var tile = raycaster.intersectObjects(squares, false);
+      if (tile.length) return tile[0].object.userData.sq;
+      return -1;
+    }
+
+    V3.init = function () {
+      try {
+        renderer = new T.WebGLRenderer({ canvas: $("gl"), antialias: true, alpha: true, powerPreference: "high-performance" });
+      } catch (e) { return false; }
+      if (!renderer || !renderer.getContext()) return false;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      if (T.ColorManagement) renderer.outputEncoding = T.sRGBEncoding;
+      renderer.toneMapping = T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.05;
+
+      scene = new T.Scene();
+      camera = new T.PerspectiveCamera(36, 1, 0.5, 60);
+      raycaster = new T.Raycaster();
+      ndc = new T.Vector2();
+
+      // Gold and black lacquer: real metal needs a room to reflect, so the
+      // scene gets a small one made here (no image to download, works offline).
+      matWhite = new T.MeshPhysicalMaterial({
+        color: 0xc4890c, metalness: 1.0, roughness: 0.20,
+        clearcoat: 1.0, clearcoatRoughness: 0.08, envMapIntensity: 1.10
+      });
+      matBlack = new T.MeshPhysicalMaterial({
+        color: 0x04050a, metalness: 0.45, roughness: 0.10,
+        clearcoat: 1.0, clearcoatRoughness: 0.05, envMapIntensity: 0.85
+      });
+
+      scene.environment = makeEnvironment();
+      buildLights();
+      buildTable();
+      fitCamera();
+      V3.ok = true;
+      rebuildPieces();
+      if (window.ResizeObserver) new ResizeObserver(function () { resize(); }).observe(stageEl);
+      window.addEventListener("resize", resize);
+      window.addEventListener("orientationchange", function () { setTimeout(resize, 120); });
+      renderer.setAnimationLoop(loop);
+      return true;
+    };
+
+    V3.sync = function () {
+      if (!V3.ok) return;
+      syncPieces();
+      paintHighlights();
+      dirty = true;
+    };
+    V3.rebuild = function () {
+      if (!V3.ok) return;
+      rebuildPieces();
+      setOrientation(S.orientation, false);
+      paintHighlights();
+    };
+    V3.animate = function (before, move, after) {
+      if (!V3.ok) return;
+      animateMove(before, move, after);
+      paintHighlights();
+    };
+    V3.setOrientation = setOrientation;
+    V3.pick = pick;
+    V3.resize = resize;
+    V3.mark = function () { dirty = true; };
+    // Where a square lands on the screen: the tests and a future hint arrow
+    // need it, and it keeps the projection in one place.
+    V3.screenOf = function (sq) {
+      if (!V3.ok) return null;
+      var p = sqXZ(sq);
+      var v = new T.Vector3(p.x, 0.04, p.z).project(camera);
+      var r = renderer.domElement.getBoundingClientRect();
+      return { x: r.left + (v.x + 1) / 2 * r.width, y: r.top + (1 - v.y) / 2 * r.height };
+    };
+    V3.count = function () { var n = 0; for (var i = 0; i < 64; i++) if (pieces[i]) n++; return n; };
+  })();
+
+  // ---------------------------------------------------------------- status
   function paintStatus() {
     var turnText = S.over ? "خلصت" : (S.pos.t === "w" ? "دور الأبيض" : "دور الأسود");
     if (S.mode === "computer" && !S.over) {
@@ -387,7 +1001,6 @@
         score[color] += have[color][type] * VALUE[type];
       });
     });
-    // The top row shows what the player at the top has taken: the other side's losses.
     var topColor = S.orientation === "w" ? "b" : "w";
     var bottomColor = S.orientation === "w" ? "w" : "b";
     function row(taker, other) {
@@ -441,6 +1054,7 @@
     $("menu").classList.add("hide");
     $("game").classList.remove("hide");
     $("overlay").classList.add("hide");
+    if (V3.ok) { V3.resize(); V3.rebuild(); }
     render();
     if (mode === "computer" && S.pos.t !== S.human) askComputer();
   }
@@ -474,6 +1088,7 @@
 
   function playMove(move) {
     var san = C.san(S.pos, move);
+    var before = S.pos;
     S.pos = C.apply(S.pos, move);
     S.keys.push(C.key(S.pos));
     S.hist.push({ san: san, move: move });
@@ -486,7 +1101,9 @@
     if (st.check && !S.over) sfx("check");
     if (S.mode === "two" && S.flip && !S.over) S.orientation = S.pos.t;
     if (S.over) sfx(S.mode === "computer" && S.over.winner && S.over.winner !== S.human ? "bad" : "end");
+    if (V3.ok) V3.animate(before, move, S.pos);
     render();
+    if (S.mode === "two" && S.flip && !S.over) V3.setOrientation(S.orientation, true);
     if (S.over) { showResult(); return; }
     if (S.mode === "computer" && S.pos.t !== S.human) askComputer();
   }
@@ -589,7 +1206,6 @@
         worker = null;
       }
     }
-    // No worker: think on the main thread, but let the "thinking" label paint first.
     setTimeout(function () {
       if (mine !== job) return;
       var res = C.bestMove(S.pos, level);
@@ -611,6 +1227,23 @@
   }
 
   // ---------------------------------------------------------------- wiring
+  // A tap on the table: a piece is picked by the piece itself, so a finger on a
+  // tall piece still picks the square it stands on.
+  var down = null;
+  stageEl.addEventListener("pointerdown", function (ev) {
+    down = { x: ev.clientX, y: ev.clientY };
+  });
+  function tapAt(ev) {
+    if (!down) return;
+    var dx = ev.clientX - down.x, dy = ev.clientY - down.y;
+    down = null;
+    if (Math.sqrt(dx * dx + dy * dy) > 14) return;   // that was a drag, not a tap
+    var sq = V3.ok ? V3.pick(ev.clientX, ev.clientY) : -1;
+    if (sq >= 0) onSquare(sq);
+  }
+  stageEl.addEventListener("pointerup", tapAt);
+  stageEl.addEventListener("pointercancel", function () { down = null; });
+
   boardEl.addEventListener("click", function (ev) {
     var el = ev.target;
     while (el && el !== boardEl && !el.hasAttribute("data-sq")) el = el.parentNode;
@@ -648,16 +1281,21 @@
     S.targets = [];
     S.last = S.hist.length ? { f: S.hist[S.hist.length - 1].move.f, t: S.hist[S.hist.length - 1].move.t } : null;
     if (S.flip) S.orientation = S.pos.t;
+    if (V3.ok) V3.rebuild();
     render();
   });
   $("newgame").addEventListener("click", function () { newGame(S.mode); });
   $("to-menu").addEventListener("click", toMenu);
 
+  // The page's own handles: handy on a phone when something looks wrong, and
+  // what the tests drive the board with.
+  window.ChessApp = { view: V3, state: S, engine: C };
+
   paintSound();
-  $("menu").classList.remove("hide");
-  // The menu needs a position only for the captured/material strip, so start one.
   S.pos = C.initial();
+  if (!V3.init()) boardEl.classList.remove("hide");
   render();
+  $("menu").classList.remove("hide");
 })();
 </script>
 </body>
