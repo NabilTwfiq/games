@@ -15,7 +15,7 @@
     --text: #eaf0ff; --muted: #9fb0d0; --accent: #ffcc4d; --ok: #4be0a8; --bad: #ff7096;
     --radius: 14px;
     --light: #eed9b0; --dark: #9c6f4a;
-    --stage: min(calc(100vw - 20px), calc(100vh - 300px), 560px);
+    --stage: min(calc(100vw - 12px), calc(100vh - 270px), 560px);
     --pc-white: #e8bc4f; --pc-black: #14161c;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -221,7 +221,7 @@
   </section>
 
   <div class="footer">الشطرنج · نبيل توفيق بلس</div>
-  <div class="ver" id="ver">v1.0.4</div>
+  <div class="ver" id="ver">v1.0.5</div>
 </div>
 
 <div class="overlay hide" id="overlay"><div class="dialog" id="dialog"></div></div>
@@ -387,7 +387,7 @@
     var dirty = true;
     var boardSpin = null;             // the table turning for the other player
     var elevation = 0.98;             // radians above the table
-    var PIECE_SCALE = 1.36;           // a piece stands a bit taller than its square
+    var PIECE_SCALE = 1.54;           // a piece stands a bit taller than its square
     var fitBox = null;
 
     // A piece is a turned profile: radius and height pairs, revolved around Y.
@@ -595,7 +595,7 @@
       [-4.80, 4.80].forEach(function (x) {
         [-4.80, 4.80].forEach(function (z) {
           corners.push(new T.Vector3(x, 0, z));
-          [-0.58, 0, 1.15].forEach(function (y) { frame.push(new T.Vector3(x, y, z)); });
+          [-0.58, 0, 1.48].forEach(function (y) { frame.push(new T.Vector3(x, y, z)); });
         });
       });
       var up = new T.Vector3(0, Math.cos(elevation), -Math.sin(elevation)).normalize();
@@ -616,7 +616,7 @@
           hi = Math.max(hi, f.y);
         }
         if (!worst) break;
-        var need = worst / 0.90;
+        var need = worst / 0.82;
         var settled = Math.abs(need - 1) < 0.004;
         d *= need;
         // A tilted table leans away from the camera, so its box is not centred:
