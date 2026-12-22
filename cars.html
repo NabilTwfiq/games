@@ -237,7 +237,7 @@
   var ROAD_HW = 8;              // road half width, metres
   var CURB_W = 1.3;
   var WALL_D = ROAD_HW + 2.6;   // barrier distance from the centre line
-  var MAX_SPEED = 46;           // m/s (~165 km/h)
+  var MAX_SPEED = 38;           // m/s (~137 km/h) — quick, but not a rocket
   var GRASS_SPEED = 13;
   var RIVALS = 3;
 
@@ -655,6 +655,7 @@
   var player = {
     x: 0, z: 0, yaw: 0, speed: 0, si: 0, prevSi: 0, lap: 1, sectors: 0,
     best: null, lapStart: 0, top: 0, offroad: false, car: playerCar,
+    steerS: 0,                        // the wheel turns gradually, not all at once
     input: { steer: 0, gas: 0, brake: 0 }
   };
 
@@ -663,7 +664,7 @@
   for (var ri = 0; ri < RIVALS; ri++) {
     rivals.push({
       x: 0, z: 0, yaw: 0, speed: 0, si: 0, prevSi: 0, lap: 1, off: 0, targetOff: 0,
-      skill: 0.9 + ri * 0.045, car: makeCar(RIVAL_COLORS[ri]), lap0: 0
+      skill: 0.88 + ri * 0.05, car: makeCar(RIVAL_COLORS[ri]), lap0: 0
     });
   }
 
@@ -698,6 +699,7 @@
     // something to chase from the first corner.
     placeAt(player, 3, -3.4);
     player.lap = 1; player.sectors = 1; player.best = null; player.top = 0;
+    player.steerS = 0;
     player.lapStart = 0; player.speed = 0; player.offroad = false;
     playerCar.position.set(player.x, 0, player.z);
     playerCar.rotation.y = player.yaw;
@@ -756,16 +758,22 @@
     var p = player;
     var maxS = p.offroad ? GRASS_SPEED : MAX_SPEED;
     var target, k;
-    if (p.input.gas && !p.input.brake) { target = maxS; k = 1.05; }
-    else if (p.input.brake) { target = -7; k = 2.6; }
-    else { target = 0; k = 0.45; }
-    if (p.speed > maxS) { k = 2.2; target = maxS; }
+    if (p.input.gas && !p.input.brake) { target = maxS; k = 0.55; }      // builds up steadily
+    else if (p.input.brake) { target = -4; k = 1.15; }                    // eases down
+    else { target = 0; k = 0.3; }                                         // coasts
+    if (p.speed > maxS) { k = 1.1; target = maxS; }
     p.speed += (target - p.speed) * clamp(k * dt, 0, 1);
     if (Math.abs(p.speed) < 0.05 && target === 0) p.speed = 0;
 
     var sp = Math.abs(p.speed);
-    var steerRate = 2.5 * Math.min(1, sp / 6) * (1 - 0.42 * Math.min(1, sp / MAX_SPEED));
-    p.yaw -= p.input.steer * steerRate * dt * (p.speed < 0 ? -1 : 1);
+    // The wheel winds on over about a third of a second and springs back to
+    // centre a little faster, so one tap is a small nudge and a held button is
+    // a smooth sweep instead of a swerve.
+    var wantSteer = p.input.steer;
+    var steerSpeed = wantSteer === 0 ? 7.0 : 4.0;
+    p.steerS += (wantSteer - p.steerS) * clamp(steerSpeed * dt, 0, 1);
+    var steerRate = 1.9 * Math.min(1, sp / 7) * (1 - 0.42 * Math.min(1, sp / MAX_SPEED));
+    p.yaw -= p.steerS * steerRate * dt * (p.speed < 0 ? -1 : 1);
 
     p.x += Math.sin(p.yaw) * p.speed * dt;
     p.z += Math.cos(p.yaw) * p.speed * dt;
@@ -780,13 +788,13 @@
     if (nr.dist > limit) {
       var over = nr.dist - limit;
       var inward = nr.side > 0 ? -1 : 1;
-      p.x += nr.nx * inward * over;
-      p.z += nr.nz * inward * over;
+      p.x += nr.nx * inward * over * 0.45;   // eased back inside, never snapped
+      p.z += nr.nz * inward * over * 0.45;
       // A glancing scrape costs a little speed; a head-on hit costs most of it.
       var along = Math.abs(Math.sin(p.yaw) * TAN[nr.idx].x + Math.cos(p.yaw) * TAN[nr.idx].z);
-      p.speed *= 0.42 + 0.55 * along;
+      p.speed *= 0.74 + 0.24 * along;      // a scrape is a scrape, not a wall
       p.si = nr.si;
-      shake = Math.max(shake, 0.5 * (1 - along) + 0.15);
+      shake = Math.max(shake, 0.28 * (1 - along) + 0.06);
     }
 
     // laps, and a guard so a shortcut through the middle counts for nothing
@@ -814,7 +822,7 @@
     var ahead = r.si + 10;
     var curv = curvatureAt(ahead);
     var vmax = Math.sqrt(9.0 / Math.max(curv, 0.0008));
-    vmax = clamp(vmax, 14, MAX_SPEED * 0.93) * r.skill;
+    vmax = clamp(vmax, 13, MAX_SPEED * 0.95) * r.skill;
     var gap = totalOf(player) - totalOf(r);
     vmax *= clamp(1 + gap * 0.00030, 0.92, 1.10);
     r.speed += (vmax - r.speed) * clamp(1.6 * dt, 0, 1);
@@ -873,11 +881,14 @@
       shake = Math.max(0, shake - dt * 2.2);
     }
     if (instant) camera.position.copy(vWant);
-    else camera.position.lerp(vWant, clamp(dt * 6.5, 0, 1));
+    else camera.position.lerp(vWant, clamp(dt * 4.2, 0, 1));
     vLook.set(player.x + fx * 9, 1.25, player.z + fz * 9);
     camera.lookAt(vLook);
-    var fov = 62 + Math.min(sp / MAX_SPEED, 1) * 11;
-    if (Math.abs(camera.fov - fov) > 0.4) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    var fov = 62 + Math.min(sp / MAX_SPEED, 1) * 8;
+    if (Math.abs(camera.fov - fov) > 0.2) {
+      camera.fov += (fov - camera.fov) * clamp(dt * 2.5, 0, 1);
+      camera.updateProjectionMatrix();
+    }
   }
 
   /* ---------------------------------------------------------------- hud */
@@ -981,7 +992,7 @@
     var wheels = playerCar.userData.wheels;
     for (var i = 0; i < wheels.length; i++) {
       wheels[i].rotation.x -= player.speed * dt / 0.42;
-      if (wheels[i].userData.front) wheels[i].rotation.y = input.steer * 0.4;
+      if (wheels[i].userData.front) wheels[i].rotation.y = player.steerS * 0.34;
     }
     for (var k = 0; k < rivals.length; k++) {
       var r = rivals[k];
