@@ -1,0 +1,665 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>الشطرنج · Chess</title>
+<meta name="theme-color" content="#0d1220" />
+<meta name="application-name" content="الشطرنج" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="icon" href="/games/chess/cover.svg" />
+<style>
+  :root {
+    --bg: #0d1220; --panel: #161d31; --panel2: #1d2740; --line: #2b3654;
+    --text: #eaf0ff; --muted: #9fb0d0; --accent: #ffcc4d; --ok: #4be0a8; --bad: #ff7096;
+    --radius: 14px;
+    --light: #eed9b0; --dark: #9c6f4a;
+    --board: min(calc(100vw - 20px), calc(100vh - 330px), 540px);
+    --pc-white: #fbfaf6; --pc-black: #14161c;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    font-size: 16px; line-height: 1.5;
+    min-height: 100vh; min-height: 100dvh;
+  }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 10px 10px 28px; }
+  header { display: flex; align-items: center; gap: 10px; padding: 4px 0 12px; }
+  h1 { font-size: 1.12rem; margin: 0; flex: 1 1 auto; }
+  h1 small { display: block; font-size: .68rem; color: var(--muted); font-weight: 400; letter-spacing: .04em; }
+  h2 { font-size: .98rem; margin: 0 0 10px; }
+  a { color: var(--accent); }
+  button {
+    font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 11px; padding: 11px 14px; cursor: pointer; touch-action: manipulation;
+  }
+  button:active { transform: translateY(1px); }
+  button.primary { background: var(--accent); color: #201a05; border-color: var(--accent); font-weight: 700; }
+  button.ghost { background: transparent; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .back {
+    width: 42px; height: 42px; display: grid; place-items: center; text-decoration: none;
+    background: var(--panel2); border: 1px solid var(--line); border-radius: 11px;
+    color: var(--text); font-size: 1.25rem; line-height: 1;
+  }
+  .icon { width: 42px; height: 42px; padding: 0; display: grid; place-items: center; font-size: 1.05rem; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .muted { color: var(--muted); font-size: .85rem; margin: 6px 0 10px; }
+  .big { width: 100%; padding: 14px; font-size: 1rem; margin-top: 6px; }
+  .seg { display: grid; grid-auto-flow: column; gap: 8px; margin: 4px 0 12px; }
+  .seg button { padding: 11px 8px; font-size: .92rem; }
+  .seg button.on { background: var(--accent); color: #201a05; border-color: var(--accent); font-weight: 700; }
+  .switch { display: flex; align-items: center; gap: 9px; font-size: .9rem; color: var(--muted); margin: 2px 0 4px; }
+  .switch input { width: 20px; height: 20px; accent-color: var(--accent); }
+  .hide { display: none !important; }
+
+  /* -- the game ---------------------------------------------------------- */
+  .play { display: block; }
+  .statusbar { display: flex; align-items: center; gap: 8px; min-height: 34px; margin-bottom: 8px; }
+  .turn { font-weight: 700; font-size: .95rem; display: flex; align-items: center; gap: 7px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; border: 1px solid #00000055; display: inline-block; }
+  .dot.w { background: var(--pc-white); }
+  .dot.b { background: var(--pc-black); border-color: #ffffff55; }
+  .checkflag {
+    margin-inline-start: auto; background: var(--bad); color: #2a0710; font-weight: 800;
+    padding: 4px 11px; border-radius: 999px; font-size: .85rem;
+  }
+  .thinking { margin-inline-start: auto; color: var(--muted); font-size: .8rem; }
+  .thinking::after { content: "…"; animation: blink 1s steps(2, start) infinite; }
+  @keyframes blink { to { opacity: .25; } }
+
+  .caps { display: flex; align-items: center; gap: 1px; min-height: 26px; font-size: 1.15rem; line-height: 1; padding: 2px 2px; color: var(--muted); }
+  .caps .pc { font-size: 1.15rem; }
+  .caps .edge { font-size: .72rem; color: var(--ok); margin-inline-start: 6px; direction: ltr; }
+
+  .board {
+    width: var(--board); height: var(--board);
+    display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr);
+    direction: ltr; border-radius: 10px; overflow: hidden;
+    box-shadow: 0 10px 30px #00000055, 0 0 0 1px #00000033;
+    user-select: none; touch-action: manipulation;
+  }
+  .sq {
+    position: relative; display: grid; place-items: center; cursor: pointer;
+    font-size: calc(var(--board) / 8 * .78); line-height: 1;
+  }
+  .sq.l { background: var(--light); }
+  .sq.d { background: var(--dark); }
+  .sq.last::before {
+    content: ""; position: absolute; inset: 0; background: #ffcc4d55; pointer-events: none;
+  }
+  .sq.sel::after {
+    content: ""; position: absolute; inset: 0; box-shadow: inset 0 0 0 3px var(--accent); pointer-events: none;
+  }
+  .sq.check::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, #ff2d5e88 0%, #ff2d5e33 55%, transparent 72%);
+  }
+  .sq .hint {
+    position: absolute; width: 26%; height: 26%; border-radius: 50%;
+    background: #1c3d2b66; pointer-events: none;
+  }
+  .sq .ring {
+    position: absolute; inset: 6%; border-radius: 50%; border: 4px solid #1c3d2b66; pointer-events: none;
+  }
+  .sq .co {
+    position: absolute; font-size: .58em; font-weight: 700; color: #00000055; pointer-events: none;
+  }
+  .sq.l .co { color: #6b4a2f88; }
+  .sq .co.f { inset-inline-end: 3px; bottom: 0; }
+  .sq .co.r { inset-inline-start: 3px; top: 0; }
+  .pc {
+    position: relative; z-index: 2; display: block; line-height: 1;
+    font-family: "Noto Sans Symbols 2", "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols", serif;
+    font-size: 1em;
+  }
+  .pc.w { color: var(--pc-white); text-shadow: 0 0 1px #000, 0 1px 0 #00000090, 1px 0 0 #00000060, -1px 0 0 #00000060, 0 -1px 0 #00000060, 1px 1px 0 #00000050, -1px 1px 0 #00000050, 1px -1px 0 #00000050, -1px -1px 0 #00000050; }
+  .pc.b { color: var(--pc-black); text-shadow: 0 0 1px #fff6, 0 1px 0 #ffffff30; }
+  .caps .pc.w, .caps .pc.b { text-shadow: none; }
+
+  .controls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .controls button { padding: 12px 6px; font-size: .88rem; }
+
+  .movelist { max-height: 190px; overflow-y: auto; padding: 10px 12px; }
+  .moves { display: grid; grid-template-columns: 2.2em 1fr 1fr; gap: 2px 8px; font-size: .88rem; }
+  .moves .n { color: var(--muted); font-size: .78rem; text-align: end; }
+  .moves .m { direction: ltr; text-align: start; font-variant-numeric: tabular-nums; padding: 1px 4px; border-radius: 6px; }
+  .moves .m.now { background: #ffcc4d26; color: var(--accent); }
+  .empty { color: var(--muted); font-size: .82rem; }
+
+  /* -- overlays ---------------------------------------------------------- */
+  .overlay {
+    position: fixed; inset: 0; z-index: 50; background: #05080fcc;
+    display: grid; place-items: center; padding: 18px;
+  }
+  .dialog {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+    padding: 18px; width: 100%; max-width: 360px; text-align: center;
+    box-shadow: 0 20px 60px #000000aa;
+  }
+  .dialog h3 { margin: 0 0 6px; font-size: 1.1rem; }
+  .dialog p { margin: 0 0 14px; color: var(--muted); font-size: .88rem; }
+  .dialog .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .promo { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+  .promo button {
+    padding: 6px 0; font-size: calc(var(--board) / 8 * .6); line-height: 1.1;
+    background: var(--panel2);
+  }
+  .promo button .pc { font-size: 1em; }
+  .footer { text-align: center; color: var(--muted); font-size: .72rem; margin-top: 14px; }
+  .ver { text-align: center; color: #5c6a8a; font-size: .68rem; margin-top: 6px; direction: ltr; }
+
+  @media (min-width: 900px) {
+    :root { --board: min(58vh, 560px); }
+    .wrap { max-width: 960px; }
+    .play { display: grid; grid-template-columns: auto 320px; gap: 22px; align-items: start; }
+    .sidecol { padding-top: 42px; }
+    .movelist { max-height: 460px; }
+    #menu { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: start; }
+    #menu .card { margin-bottom: 0; }
+    .big { font-size: .95rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="back" href="/games/" aria-label="كل الألعاب">›</a>
+    <h1>الشطرنج<small>Chess</small></h1>
+    <button class="icon" id="sound" aria-pressed="false" title="الصوت">🔇</button>
+  </header>
+
+  <section id="menu">
+    <div class="card">
+      <h2>العب ضد الكمبيوتر</h2>
+      <div class="seg" id="levels">
+        <button data-level="easy">سهل</button>
+        <button data-level="medium" class="on">متوسط</button>
+        <button data-level="hard">صعب</button>
+      </div>
+      <div class="muted">لونك:</div>
+      <div class="seg" id="colors">
+        <button data-color="w" class="on">أبيض</button>
+        <button data-color="b">أسود</button>
+      </div>
+      <button class="primary big" id="start-computer">ابدأ اللعب</button>
+    </div>
+    <div class="card">
+      <h2>اتنين على نفس الموبايل</h2>
+      <p class="muted">كل واحد بيلعب دوره على نفس الشاشة، واللوحة بتقلب لوحدها فاللي عليه الدور بيلاقي قطعه تحت إيده.</p>
+      <label class="switch"><input type="checkbox" id="flip2p" checked /> اقلب اللوحة مع الدور</label>
+      <button class="primary big" id="start-two">ابدأ اللعب</button>
+    </div>
+  </section>
+
+  <section id="game" class="hide">
+    <div class="play">
+      <div class="boardcol">
+        <div class="statusbar">
+          <div class="turn" id="turn"><span class="dot w"></span><span id="turn-text">دور الأبيض</span></div>
+          <div class="thinking hide" id="thinking">الكمبيوتر بيفكر</div>
+          <div class="checkflag hide" id="checkflag">كش!</div>
+        </div>
+        <div class="caps" id="caps-top"></div>
+        <div class="board" id="board"></div>
+        <div class="caps" id="caps-bottom"></div>
+        <div class="controls">
+          <button class="ghost" id="undo">↩ تراجع</button>
+          <button class="ghost" id="newgame">لعبة جديدة</button>
+          <button class="ghost" id="to-menu">القائمة</button>
+        </div>
+      </div>
+      <div class="sidecol">
+        <div class="card movelist" id="moves"><span class="empty">مفيش نقلات لسه</span></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="footer">الشطرنج · نبيل بلس</div>
+  <div class="ver" id="ver">v1.0.2</div>
+</div>
+
+<div class="overlay hide" id="overlay"><div class="dialog" id="dialog"></div></div>
+
+<noscript><div class="wrap"><p>اللعبة محتاجة JavaScript شغال في المتصفح.</p></div></noscript>
+
+<script src="/games/chess/engine.js"></script>
+<script id="chess-ui">
+(function () {
+  "use strict";
+  var C = window.Chess;
+  var $ = function (id) { return document.getElementById(id); };
+  var GLYPH = { K: "\u265A", Q: "\u265B", R: "\u265C", B: "\u265D", N: "\u265E", P: "\u265F" };
+  var NAMES = { w: "الأبيض", b: "الأسود" };
+  var VALUE = { P: 1, N: 3, B: 3, R: 5, Q: 9 };
+
+  var S = {
+    mode: "computer",
+    level: "medium",
+    human: "w",
+    flip: true,
+    pos: null,
+    keys: [],
+    hist: [],
+    sel: -1,
+    targets: [],
+    last: null,
+    orientation: "w",
+    thinking: false,
+    over: null,
+    promo: null
+  };
+
+  var boardEl = $("board");
+  var soundOn = false;
+  try { soundOn = localStorage.getItem("chess_sound") === "on"; } catch (e) { soundOn = false; }
+
+  // ---------------------------------------------------------------- sound
+  var actx = null;
+  function tone(freq, dur, type, when, gain) {
+    if (!soundOn) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === "suspended") actx.resume();
+      var t0 = actx.currentTime + (when || 0);
+      var osc = actx.createOscillator();
+      var g = actx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain || 0.12, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(g); g.connect(actx.destination);
+      osc.start(t0); osc.stop(t0 + dur + 0.02);
+    } catch (e) { /* sound is a bonus, never an error */ }
+  }
+  function sfx(kind) {
+    if (!soundOn) return;
+    if (kind === "move") tone(240, 0.07, "triangle", 0, 0.09);
+    else if (kind === "capture") { tone(150, 0.10, "square", 0, 0.08); tone(90, 0.12, "triangle", 0.03, 0.07); }
+    else if (kind === "check") { tone(760, 0.09, "sine", 0, 0.10); tone(980, 0.11, "sine", 0.09, 0.10); }
+    else if (kind === "end") { tone(520, 0.14, "sine", 0, 0.10); tone(660, 0.14, "sine", 0.13, 0.10); tone(790, 0.22, "sine", 0.26, 0.10); }
+    else if (kind === "bad") { tone(300, 0.16, "sawtooth", 0, 0.07); tone(210, 0.20, "sawtooth", 0.12, 0.07); }
+  }
+  function paintSound() {
+    var b = $("sound");
+    b.textContent = soundOn ? "🔊" : "🔇";
+    b.setAttribute("aria-pressed", soundOn ? "true" : "false");
+    b.title = soundOn ? "الصوت شغال" : "الصوت مقفول";
+  }
+  $("sound").addEventListener("click", function () {
+    soundOn = !soundOn;
+    try { localStorage.setItem("chess_sound", soundOn ? "on" : "off"); } catch (e) { /* private mode */ }
+    paintSound();
+    if (soundOn) sfx("move");
+  });
+
+  // ---------------------------------------------------------------- board
+  function squareOrder() {
+    var out = [];
+    var r, f;
+    if (S.orientation === "w") {
+      for (r = 7; r >= 0; r--) for (f = 0; f < 8; f++) out.push(r * 8 + f);
+    } else {
+      for (r = 0; r < 8; r++) for (f = 7; f >= 0; f--) out.push(r * 8 + f);
+    }
+    return out;
+  }
+
+  function pieceHtml(p) {
+    var white = C.isWhite(p);
+    return '<span class="pc ' + (white ? "w" : "b") + '">' + GLYPH[String(p).toUpperCase()] + "</span>";
+  }
+
+  function render() {
+    var order = squareOrder();
+    var html = "";
+    var kingSq = -1;
+    var inChk = S.pos ? C.inCheck(S.pos, S.pos.t) : false;
+    if (inChk) kingSq = C.kingSquare(S.pos, S.pos.t);
+    for (var i = 0; i < order.length; i++) {
+      var sq = order[i];
+      var f = C.fileOf(sq), r = C.rankOf(sq);
+      var light = (f + r) % 2 === 1;
+      var cls = "sq " + (light ? "l" : "d");
+      if (S.last && (S.last.f === sq || S.last.t === sq)) cls += " last";
+      if (S.sel === sq) cls += " sel";
+      if (sq === kingSq) cls += " check";
+      var inner = "";
+      var p = S.pos ? S.pos.b[sq] : null;
+      if (p) inner += pieceHtml(p);
+      for (var t = 0; t < S.targets.length; t++) {
+        if (S.targets[t].to === sq) {
+          inner += p ? '<span class="ring"></span>' : '<span class="hint"></span>';
+          break;
+        }
+      }
+      // Coordinates only on an empty edge square, so they never sit on a piece.
+      if (!p && i >= 56) inner += '<span class="co f">' + "abcdefgh".charAt(f) + "</span>";
+      if (!p && i % 8 === 0) inner += '<span class="co r">' + (r + 1) + "</span>";
+      html += '<div class="' + cls + '" data-sq="' + sq + '" role="gridcell">' + inner + "</div>";
+    }
+    boardEl.innerHTML = html;
+    paintStatus();
+    paintCaptured();
+    paintMoves();
+  }
+
+  function paintStatus() {
+    var turnText = S.over ? "خلصت" : (S.pos.t === "w" ? "دور الأبيض" : "دور الأسود");
+    if (S.mode === "computer" && !S.over) {
+      turnText = S.pos.t === S.human ? "دورك" : "دور الكمبيوتر";
+      turnText += " · " + NAMES[S.pos.t];
+    }
+    $("turn-text").textContent = turnText;
+    var dot = $("turn").querySelector(".dot");
+    dot.className = "dot " + (S.pos.t === "w" ? "w" : "b");
+    var chk = !S.over && C.inCheck(S.pos, S.pos.t);
+    $("checkflag").classList.toggle("hide", !chk);
+    $("thinking").classList.toggle("hide", !S.thinking);
+    $("undo").disabled = !(S.mode === "two" && S.hist.length > 0);
+  }
+
+  function counts() {
+    var have = { w: { P: 0, N: 0, B: 0, R: 0, Q: 0 }, b: { P: 0, N: 0, B: 0, R: 0, Q: 0 } };
+    for (var i = 0; i < 64; i++) {
+      var p = S.pos.b[i];
+      if (!p) continue;
+      var t = String(p).toUpperCase();
+      if (t === "K") continue;
+      have[C.isWhite(p) ? "w" : "b"][t] += 1;
+    }
+    return have;
+  }
+
+  function paintCaptured() {
+    var full = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
+    var have = counts();
+    var lost = { w: "", b: "" };
+    var score = { w: 0, b: 0 };
+    ["w", "b"].forEach(function (color) {
+      ["Q", "R", "B", "N", "P"].forEach(function (type) {
+        var missing = full[type] - have[color][type];
+        for (var k = 0; k < missing; k++) lost[color] += pieceHtml(color === "w" ? type : type.toLowerCase());
+        score[color] += have[color][type] * VALUE[type];
+      });
+    });
+    // The top row shows what the player at the top has taken: the other side's losses.
+    var topColor = S.orientation === "w" ? "b" : "w";
+    var bottomColor = S.orientation === "w" ? "w" : "b";
+    function row(taker, other) {
+      var adv = score[taker] - score[other];
+      return lost[other] + (adv > 0 ? '<span class="edge">+' + adv + "</span>" : "");
+    }
+    $("caps-top").innerHTML = row(topColor, bottomColor);
+    $("caps-bottom").innerHTML = row(bottomColor, topColor);
+  }
+
+  function sanDisplay(san) {
+    return san
+      .replace(/^N/, "♘").replace(/^B/, "♗").replace(/^R/, "♖").replace(/^Q/, "♕").replace(/^K/, "♔");
+  }
+
+  function paintMoves() {
+    var box = $("moves");
+    if (!S.hist.length) { box.innerHTML = '<span class="empty">مفيش نقلات لسه</span>'; return; }
+    var html = '<div class="moves">';
+    for (var i = 0; i < S.hist.length; i += 2) {
+      var num = i / 2 + 1;
+      var white = S.hist[i] ? sanDisplay(S.hist[i].san) : "";
+      var black = S.hist[i + 1] ? sanDisplay(S.hist[i + 1].san) : "";
+      html += '<span class="n">' + num + ".</span>";
+      html += '<span class="m' + (i === S.hist.length - 1 ? " now" : "") + '">' + white + "</span>";
+      html += '<span class="m' + (i + 1 === S.hist.length - 1 ? " now" : "") + '">' + black + "</span>";
+    }
+    html += "</div>";
+    box.innerHTML = html;
+    box.scrollTop = box.scrollHeight;
+  }
+
+  // ---------------------------------------------------------------- playing
+  function newGame(mode, opts) {
+    S.mode = mode;
+    if (opts) {
+      if (opts.level) S.level = opts.level;
+      if (opts.human) S.human = opts.human;
+      if (typeof opts.flip === "boolean") S.flip = opts.flip;
+    }
+    S.pos = C.initial();
+    S.keys = [C.key(S.pos)];
+    S.hist = [];
+    S.sel = -1;
+    S.targets = [];
+    S.last = null;
+    S.over = null;
+    S.thinking = false;
+    S.promo = null;
+    S.orientation = mode === "computer" ? S.human : "w";
+    $("menu").classList.add("hide");
+    $("game").classList.remove("hide");
+    $("overlay").classList.add("hide");
+    render();
+    if (mode === "computer" && S.pos.t !== S.human) askComputer();
+  }
+
+  function select(sq) {
+    S.sel = sq;
+    S.targets = C.movesFrom(S.pos, sq).map(function (m) { return { to: m.t, move: m }; });
+    render();
+  }
+
+  function onSquare(sq) {
+    if (!S.pos || S.over || S.thinking || S.promo) return;
+    if (S.mode === "computer" && S.pos.t !== S.human) return;
+    var piece = S.pos.b[sq];
+    if (S.sel >= 0) {
+      var chosen = null;
+      for (var i = 0; i < S.targets.length; i++) if (S.targets[i].to === sq) chosen = S.targets[i].move;
+      if (chosen) {
+        var promos = S.targets.filter(function (x) { return x.to === sq && x.move.promo; });
+        if (promos.length > 1) { askPromotion(promos); return; }
+        playMove(chosen);
+        return;
+      }
+      if (piece && C.colorOf(piece) === S.pos.t) { select(sq); return; }
+      S.sel = -1; S.targets = [];
+      render();
+      return;
+    }
+    if (piece && C.colorOf(piece) === S.pos.t) select(sq);
+  }
+
+  function playMove(move) {
+    var san = C.san(S.pos, move);
+    S.pos = C.apply(S.pos, move);
+    S.keys.push(C.key(S.pos));
+    S.hist.push({ san: san, move: move });
+    S.last = { f: move.f, t: move.t };
+    S.sel = -1;
+    S.targets = [];
+    sfx(move.cap ? "capture" : "move");
+    var st = C.status(S.pos, S.keys);
+    S.over = st.state === "playing" ? null : st;
+    if (st.check && !S.over) sfx("check");
+    if (S.mode === "two" && S.flip && !S.over) S.orientation = S.pos.t;
+    if (S.over) sfx(S.mode === "computer" && S.over.winner && S.over.winner !== S.human ? "bad" : "end");
+    render();
+    if (S.over) { showResult(); return; }
+    if (S.mode === "computer" && S.pos.t !== S.human) askComputer();
+  }
+
+  function askPromotion(options) {
+    S.promo = options;
+    var white = S.pos.t === "w";
+    var html = '<h3>ترقّي البيادة</h3><p>اختار القطعة</p><div class="promo">';
+    [["Q", "وزير"], ["R", "رخ"], ["B", "فيل"], ["N", "حصان"]].forEach(function (pair) {
+      var m = options.filter(function (o) { return o.move.promo === pair[0]; })[0];
+      if (!m) return;
+      html += '<button data-promo="' + pair[0] + '">' +
+        '<span class="pc ' + (white ? "w" : "b") + '">' + GLYPH[pair[0]] + "</span></button>";
+    });
+    html += "</div>";
+    $("dialog").innerHTML = html;
+    $("overlay").classList.remove("hide");
+    $("dialog").querySelectorAll("[data-promo]").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var pick = btn.getAttribute("data-promo");
+        var chosen = S.promo.filter(function (o) { return o.move.promo === pick; })[0];
+        S.promo = null;
+        $("overlay").classList.add("hide");
+        if (chosen) playMove(chosen.move);
+      });
+    });
+  }
+
+  function resultText(st) {
+    if (st.state === "checkmate") {
+      if (S.mode === "computer") return st.winner === S.human ? "كسبت! كش مات" : "خسرت. كش مات للكمبيوتر";
+      return "كش مات — فاز " + NAMES[st.winner];
+    }
+    if (st.state === "stalemate") return "تعادل — مفيش نقلات قانونية (stalemate)";
+    if (st.reason === "fifty") return "تعادل — ٥٠ نقلة من غير ترقية أو أكل";
+    if (st.reason === "repetition") return "تعادل — نفس الوضع اتكرر ٣ مرات";
+    if (st.reason === "material") return "تعادل — القطع الباقية مش كفاية لكش مات";
+    return "خلصت";
+  }
+
+  function showResult() {
+    var st = S.over;
+    var html = "<h3>" + resultText(st) + "</h3>";
+    html += "<p>" + (S.hist.length ? "عدد النقلات: " + S.hist.length : "") + "</p>";
+    html += '<div class="row"><button class="primary" id="again">لعبة جديدة</button>' +
+            '<button class="ghost" id="back">القائمة</button></div>';
+    $("dialog").innerHTML = html;
+    $("overlay").classList.remove("hide");
+    $("again").addEventListener("click", function () { newGame(S.mode); });
+    $("back").addEventListener("click", toMenu);
+  }
+
+  function toMenu() {
+    S.thinking = false;
+    $("overlay").classList.add("hide");
+    $("game").classList.add("hide");
+    $("menu").classList.remove("hide");
+    $("menu").scrollIntoView({ block: "start" });
+  }
+
+  // ---------------------------------------------------------------- computer
+  var worker = null;
+  var workerBroken = false;
+  var job = 0;
+
+  function startWorker() {
+    if (worker || workerBroken) return worker;
+    try {
+      worker = new Worker("/games/chess/worker.js");
+      worker.onmessage = function (ev) {
+        var data = ev.data || {};
+        if (data.id !== job) return;
+        finishThinking(data.uci);
+      };
+      worker.onerror = function () {
+        workerBroken = true;
+        worker = null;
+      };
+    } catch (e) {
+      workerBroken = true;
+      worker = null;
+    }
+    return worker;
+  }
+
+  function askComputer() {
+    S.thinking = true;
+    paintStatus();
+    job += 1;
+    var mine = job;
+    var fen = C.toFEN(S.pos);
+    var level = S.level;
+    var w = startWorker();
+    if (w) {
+      try {
+        w.postMessage({ id: mine, fen: fen, level: level });
+        return;
+      } catch (e) {
+        workerBroken = true;
+        worker = null;
+      }
+    }
+    // No worker: think on the main thread, but let the "thinking" label paint first.
+    setTimeout(function () {
+      if (mine !== job) return;
+      var res = C.bestMove(S.pos, level);
+      finishThinking(res.move ? C.uci(res.move) : null);
+    }, 30);
+  }
+
+  function finishThinking(uci) {
+    S.thinking = false;
+    if (!uci) { paintStatus(); return; }
+    if (S.mode !== "computer" || S.pos.t === S.human) { paintStatus(); return; }
+    var move = C.fromUci(S.pos, uci);
+    if (!move) {
+      var all = C.legalMoves(S.pos);
+      move = all.length ? all[Math.floor(Math.random() * all.length)] : null;
+    }
+    if (!move) { paintStatus(); return; }
+    playMove(move);
+  }
+
+  // ---------------------------------------------------------------- wiring
+  boardEl.addEventListener("click", function (ev) {
+    var el = ev.target;
+    while (el && el !== boardEl && !el.hasAttribute("data-sq")) el = el.parentNode;
+    if (!el || el === boardEl) return;
+    onSquare(parseInt(el.getAttribute("data-sq"), 10));
+  });
+
+  $("levels").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b) return;
+    S.level = b.getAttribute("data-level");
+    $("levels").querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  });
+  $("colors").addEventListener("click", function (ev) {
+    var b = ev.target.closest("button");
+    if (!b) return;
+    S.human = b.getAttribute("data-color");
+    $("colors").querySelectorAll("button").forEach(function (x) { x.classList.toggle("on", x === b); });
+  });
+  $("start-computer").addEventListener("click", function () {
+    newGame("computer", { level: S.level, human: S.human });
+  });
+  $("start-two").addEventListener("click", function () {
+    newGame("two", { flip: $("flip2p").checked });
+  });
+  $("undo").addEventListener("click", function () {
+    if (S.mode !== "two" || !S.hist.length) return;
+    S.hist.pop();
+    S.keys.pop();
+    var back = C.initial();
+    for (var i = 0; i < S.hist.length; i++) back = C.apply(back, S.hist[i].move);
+    S.pos = back;
+    S.over = null;
+    S.sel = -1;
+    S.targets = [];
+    S.last = S.hist.length ? { f: S.hist[S.hist.length - 1].move.f, t: S.hist[S.hist.length - 1].move.t } : null;
+    if (S.flip) S.orientation = S.pos.t;
+    render();
+  });
+  $("newgame").addEventListener("click", function () { newGame(S.mode); });
+  $("to-menu").addEventListener("click", toMenu);
+
+  paintSound();
+  $("menu").classList.remove("hide");
+  // The menu needs a position only for the captured/material strip, so start one.
+  S.pos = C.initial();
+  render();
+})();
+</script>
+</body>
+</html>
+
