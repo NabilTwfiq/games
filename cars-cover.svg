@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" role="img" aria-label="عربيات 3D">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#141d33"/><stop offset=".45" stop-color="#4a3a55"/>
+  <stop offset=".72" stop-color="#a9633f"/><stop offset="1" stop-color="#e0a05e"/>
+</linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#3a3f49"/><stop offset="1" stop-color="#22262d"/>
+</linearGradient>
+<linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#ffe08a"/><stop offset=".5" stop-color="#e8bc4f"/><stop offset="1" stop-color="#a97c14"/>
+</linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="0" y2="1">
+  <stop offset="0" stop-color="#3d6f96"/><stop offset="1" stop-color="#0e2233"/>
+</linearGradient>
+<radialGradient id="sun" cx="50%" cy="50%" r="50%">
+  <stop offset="0" stop-color="#ffd89a"/><stop offset="1" stop-color="#ffd89a" stop-opacity="0"/>
+</radialGradient>
+<filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="10" flood-color="#000" flood-opacity=".5"/></filter>
+</defs>
+<rect width="800" height="450" fill="url(#sky)"/>
+<circle cx="400" cy="215" r="120" fill="url(#sun)"/>
+<circle cx="400" cy="212" r="34" fill="#ffd9a0" opacity=".85"/>
+<path d="M0 210 Q120 178 250 206 Q360 232 470 204 Q610 172 800 208 L800 450 L0 450 Z" fill="#8c5f3c" opacity=".55"/>
+<path d="M0 236 Q160 208 320 236 Q470 262 620 232 Q720 212 800 232 L800 450 L0 450 Z" fill="#a97747" opacity=".75"/>
+<path d="M0 300 Q200 270 400 296 Q600 322 800 288 L800 450 L0 450 Z" fill="#c99a62"/>
+<path d="M120 450 L370 208 L430 208 L680 450 Z" fill="url(#road)"/>
+<path d="M120 450 L370 208 L372 208 L126 450 Z" fill="#f2f4f8" opacity=".55"/>
+<path d="M680 450 L430 208 L428 208 L674 450 Z" fill="#f2f4f8" opacity=".55"/>
+<g fill="#f6f8ff">
+  <path d="M398 214 L402 214 L404 232 L396 232 Z"/>
+  <path d="M395 244 L405 244 L408 272 L392 272 Z"/>
+  <path d="M389 290 L411 290 L415 336 L385 336 Z"/>
+  <path d="M381 362 L419 362 L426 450 L374 450 Z"/>
+</g>
+<g filter="url(#soft)" transform="translate(400 352)">
+  <ellipse cx="0" cy="62" rx="140" ry="20" fill="#000" opacity=".45"/>
+  <rect x="-108" y="-6" width="216" height="58" rx="14" fill="url(#gold)"/>
+  <path d="M-78 -6 L-58 -46 L58 -46 L78 -6 Z" fill="url(#glass)"/>
+  <rect x="-64" y="-52" width="128" height="10" rx="5" fill="url(#gold)"/>
+  <rect x="-112" y="10" width="18" height="34" rx="7" fill="#14161c"/>
+  <rect x="94" y="10" width="18" height="34" rx="7" fill="#14161c"/>
+  <rect x="-74" y="6" width="34" height="12" rx="6" fill="#ff2a3c"/>
+  <rect x="40" y="6" width="34" height="12" rx="6" fill="#ff2a3c"/>
+  <rect x="-100" y="44" width="200" height="8" rx="4" fill="#14161c" opacity=".8"/>
+</g>
+<text x="400" y="72" text-anchor="middle" font-family="system-ui,Tahoma,sans-serif" font-size="34" font-weight="800" fill="#fff3d0" opacity=".95">عربيات</text>
+<text x="400" y="104" text-anchor="middle" font-family="system-ui,Tahoma,sans-serif" font-size="20" font-weight="700" letter-spacing="4" fill="#ffcc4d" opacity=".9">3D RACING</text>
+</svg>
