@@ -89,6 +89,19 @@
   .wp.on .a { color: #5a4a12; }
   .wp.empty { opacity: .45; }
 
+  /* -- walk along the line ------------------------------------------------ */
+  .move {
+    position: absolute; left: 10px; bottom: calc(92px + env(safe-area-inset-bottom));
+    z-index: 5; display: flex; gap: 8px;
+  }
+  .mv {
+    width: 52px; height: 52px; padding: 0; border-radius: 50%;
+    border: 1px solid #ffffff33; background: #1d2740e6; color: var(--text);
+    font: inherit; font-size: 1.05rem; line-height: 1; display: grid; place-items: center;
+    touch-action: none; cursor: pointer; box-shadow: 0 6px 16px #00000055;
+  }
+  .mv.on { background: var(--accent); color: #201a05; border-color: var(--accent); }
+
   .count {
     position: absolute; inset: 0; z-index: 15; display: grid; place-items: center; pointer-events: none;
   }
@@ -164,6 +177,11 @@
     <div class="toast" id="toast"></div>
     <div class="count hide" id="count"><b>3</b></div>
 
+    <div class="move" id="move">
+      <button class="mv" data-d="-1" aria-label="تحرك شمال">◀</button>
+      <button class="mv" data-d="1" aria-label="تحرك يمين">▶</button>
+    </div>
+
     <div class="weapons" id="weapons">
       <button class="wp on" data-w="sniper"><span class="i">🎯</span><span class="n">قناصة</span><span class="a" id="ammoS">12</span></button>
       <button class="wp" data-w="mg"><span class="i">🔫</span><span class="n">رشاش</span><span class="a" id="ammoM">200</span></button>
@@ -177,6 +195,7 @@
         <div class="rows">
           <div class="row"><i>👆</i><span>دوس على العدو عشان تضربه</span></div>
           <div class="row"><i>↔</i><span>اسحب بإصبعك عشان تبص يمين وشمال</span></div>
+          <div class="row"><i>◀▶</i><span>امشي على خط الدفاع بالسهمين اللي تحت</span></div>
           <div class="row"><i>🎯</i><span>القناصة: ضربة قوية ومدى بعيد</span></div>
           <div class="row"><i>🔫</i><span>الرشاش: سريع وقريب</span></div>
           <div class="row"><i>🚀</i><span>الصاروخ: بيفجّر الدبابة</span></div>
@@ -417,12 +436,31 @@
   })();
 
   /* ---------------------------------------------------------------- models */
-  var UNI = new THREE.MeshStandardMaterial({ color: 0x4d5b3c, roughness: 0.92 });
-  var UNI2 = new THREE.MeshStandardMaterial({ color: 0x39442c, roughness: 0.95 });
-  var SKIN = new THREE.MeshStandardMaterial({ color: 0xa8815c, roughness: 0.9 });
-  var METAL = new THREE.MeshStandardMaterial({ color: 0x2a2f28, roughness: 0.7, metalness: 0.4 });
+  var UNI   = new THREE.MeshStandardMaterial({ color: 0x5c6b46, roughness: 0.93 });
+  var UNI2  = new THREE.MeshStandardMaterial({ color: 0x3a442b, roughness: 0.95 });
+  var VEST  = new THREE.MeshStandardMaterial({ color: 0x7c6437, roughness: 0.95 });
+  var SKIN  = new THREE.MeshStandardMaterial({ color: 0xb2855e, roughness: 0.9 });
+  var METAL = new THREE.MeshStandardMaterial({ color: 0x2a2f28, roughness: 0.65, metalness: 0.45 });
+  var BOOTM = new THREE.MeshStandardMaterial({ color: 0x2b271f, roughness: 0.95 });
   var TANKM = new THREE.MeshStandardMaterial({ color: 0x4a5240, roughness: 0.75, metalness: 0.35 });
   var TANKD = new THREE.MeshStandardMaterial({ color: 0x23281f, roughness: 0.9 });
+
+  // one set of geometries, shared by every soldier (cheap on the phone)
+  var GEO = {
+    chest: new THREE.BoxGeometry(0.5, 0.56, 0.3),
+    vest:  new THREE.BoxGeometry(0.56, 0.34, 0.36),
+    pack:  new THREE.BoxGeometry(0.34, 0.34, 0.2),
+    head:  new THREE.SphereGeometry(0.145, 8, 6),
+    helm:  new THREE.SphereGeometry(0.175, 10, 6, 0, TAU, 0, Math.PI / 1.9),
+    neck:  new THREE.CylinderGeometry(0.07, 0.08, 0.12, 6),
+    thigh: new THREE.BoxGeometry(0.18, 0.44, 0.2),
+    shin:  new THREE.BoxGeometry(0.15, 0.44, 0.17),
+    boot:  new THREE.BoxGeometry(0.17, 0.13, 0.3),
+    arm:   new THREE.BoxGeometry(0.13, 0.5, 0.14),
+    hand:  new THREE.BoxGeometry(0.11, 0.13, 0.12),
+    rifle: new THREE.BoxGeometry(0.07, 0.1, 0.78),
+    mag:   new THREE.BoxGeometry(0.06, 0.2, 0.1)
+  };
 
   function blob(x, z, w, h) {
     var s = new THREE.Mesh(
@@ -434,29 +472,48 @@
     return s;
   }
 
+  // A soldier is a small skeleton: hips, chest, head, two arms, two legs with
+  // knees. Every joint is a Group, so the run cycle is just rotations.
   function makeSoldier() {
     var g = new THREE.Group();
-    var body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.34), UNI);
-    body.position.y = 1.12; g.add(body);
-    var hips = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.3, 0.32), UNI2);
-    hips.position.y = 0.72; g.add(hips);
-    var head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 8), SKIN);
-    head.position.y = 1.72; g.add(head);
-    var helmet = new THREE.Mesh(new THREE.SphereGeometry(0.215, 10, 6, 0, TAU, 0, Math.PI / 1.7), UNI2);
-    helmet.position.y = 1.75; g.add(helmet);
-    var legs = [];
+    var hip = new THREE.Group();
+    hip.position.y = 0.94;
+    g.add(hip);
+
+    var chest = new THREE.Mesh(GEO.chest, UNI); chest.position.y = 0.3; hip.add(chest);
+    var vest = new THREE.Mesh(GEO.vest, VEST); vest.position.set(0, 0.3, 0.03); hip.add(vest);
+    var pack = new THREE.Mesh(GEO.pack, UNI2); pack.position.set(0, 0.36, -0.23); hip.add(pack);
+    var neck = new THREE.Mesh(GEO.neck, SKIN); neck.position.y = 0.61; hip.add(neck);
+
+    var head = new THREE.Group(); head.position.y = 0.74; hip.add(head);
+    head.add(new THREE.Mesh(GEO.head, SKIN));
+    var helm = new THREE.Mesh(GEO.helm, UNI2); helm.position.y = 0.035; head.add(helm);
+
+    var arms = [], legs = [];
     for (var s = -1; s <= 1; s += 2) {
-      var leg = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.72, 0.22), UNI2);
-      leg.position.set(s * 0.15, 0.36, 0);
-      g.add(leg); legs.push(leg);
-      var arm = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.6, 0.17), UNI);
-      arm.position.set(s * 0.38, 1.12, 0);
-      g.add(arm);
+      var sh = new THREE.Group(); sh.position.set(s * 0.31, 0.5, 0); hip.add(sh);
+      var up = new THREE.Mesh(GEO.arm, UNI); up.position.y = -0.25; sh.add(up);
+      var hand = new THREE.Mesh(GEO.hand, SKIN); hand.position.y = -0.53; sh.add(hand);
+      arms.push(sh);
+
+      var th = new THREE.Group(); th.position.set(s * 0.14, 0, 0); hip.add(th);
+      var thigh = new THREE.Mesh(GEO.thigh, UNI); thigh.position.y = -0.22; th.add(thigh);
+      var kn = new THREE.Group(); kn.position.y = -0.44; th.add(kn);
+      var shin = new THREE.Mesh(GEO.shin, UNI2); shin.position.y = -0.22; kn.add(shin);
+      var boot = new THREE.Mesh(GEO.boot, BOOTM); boot.position.set(0, -0.45, 0.05); kn.add(boot);
+      legs.push({ thigh: th, knee: kn });
     }
-    var rifle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.86), METAL);
-    rifle.position.set(0.3, 1.05, 0.36); g.add(rifle);
-    g.add(blob(0, 0, 1.5, 1.5));
-    g.userData.legs = legs;
+
+    // rifle carried across the chest, pointing the way he runs (+z)
+    var rifle = new THREE.Mesh(GEO.rifle, METAL);
+    rifle.position.set(0.17, 0.6, 0.3);
+    hip.add(rifle);
+    var mag = new THREE.Mesh(GEO.mag, METAL);
+    mag.position.set(0.17, 0.47, 0.2);
+    hip.add(mag);
+
+    g.add(blob(0, 0.02, 1.2, 1.2));
+    g.userData = { hip: hip, arms: arms, legs: legs, head: head, rifle: rifle, mag: mag };
     return g;
   }
 
@@ -466,22 +523,28 @@
     hull.position.y = 0.92; g.add(hull);
     var front = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.5, 0.9), TANKM);
     front.position.set(0, 1.15, 2.1); front.rotation.x = -0.35; g.add(front);
+    var wheels = [];
     for (var s = -1; s <= 1; s += 2) {
       var track = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 4.7), TANKD);
       track.position.set(s * 1.5, 0.5, 0); g.add(track);
       for (var w = -1; w <= 1; w += 2) {
         var wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 10), METAL);
         wheel.rotation.z = Math.PI / 2;
-        wheel.position.set(s * 1.5, 0.42, w * 1.5); g.add(wheel);
+        wheel.position.set(s * 1.5, 0.42, w * 1.5);
+        g.add(wheel); wheels.push(wheel);
       }
     }
+    var turretG = new THREE.Group();
+    turretG.position.set(0, 1.62, -0.15);
+    g.add(turretG);
     var turret = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.66, 2.1), TANKM);
-    turret.position.set(0, 1.62, -0.2); g.add(turret);
+    turretG.add(turret);
     var barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 2.7, 8), METAL);
     barrel.rotation.x = Math.PI / 2;
-    barrel.position.set(0, 1.66, 1.35); g.add(barrel);
+    barrel.position.set(0, 0.04, 1.5);
+    turretG.add(barrel);
     g.add(blob(0, 0, 6, 6.5));
-    g.userData.barrelTip = new THREE.Vector3(0, 1.66, 2.7);
+    g.userData = { turret: turretG, barrel: barrel, wheels: wheels };
     return g;
   }
 
@@ -489,12 +552,15 @@
   var fx = [];
   var CYL = new THREE.CylinderGeometry(1, 1, 1, 6);
   var SPH = new THREE.SphereGeometry(1, 10, 8);
+  var RINGG = new THREE.RingGeometry(0.55, 1, 24);
   var UP = new THREE.Vector3(0, 1, 0);
 
   function tracer(a, b, color, thick, life) {
     var dir = new THREE.Vector3().subVectors(b, a);
     var len = dir.length() || 0.1;
-    var m = new THREE.Mesh(CYL, new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95 }));
+    var m = new THREE.Mesh(CYL, new THREE.MeshBasicMaterial({
+      color: color, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false
+    }));
     m.position.copy(a).addScaledVector(dir, 0.5);
     m.scale.set(thick || 0.06, len, thick || 0.06);
     m.quaternion.setFromUnitVectors(UP, dir.clone().normalize());
@@ -504,7 +570,8 @@
 
   function boom(pos, radius, color) {
     var m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
-      color: color || 0xffb457, transparent: true, opacity: 0.95, depthWrite: false
+      color: color || 0xffb457, transparent: true, opacity: 0.95, depthWrite: false,
+      blending: THREE.AdditiveBlending
     }));
     m.position.copy(pos);
     m.scale.setScalar(0.5);
@@ -520,6 +587,39 @@
     m.scale.setScalar(0.6);
     scene.add(m);
     fx.push({ m: m, t: 0, life: 0.6, kind: "puff", r: radius || 2 });
+  }
+
+  function flash(pos, size, color) {
+    var m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
+      color: color || 0xffe6a8, transparent: true, opacity: 0.95, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    }));
+    m.position.copy(pos);
+    m.scale.setScalar(size || 0.3);
+    scene.add(m);
+    fx.push({ m: m, t: 0, life: 0.08, kind: "flash" });
+  }
+
+  function shock(pos, radius) {
+    var m = new THREE.Mesh(RINGG, new THREE.MeshBasicMaterial({
+      color: 0xffcf8a, transparent: true, opacity: 0.75, depthWrite: false,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    }));
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(pos.x, 0.09, pos.z);
+    m.scale.setScalar(0.5);
+    scene.add(m);
+    fx.push({ m: m, t: 0, life: 0.55, kind: "shock", r: radius || 8 });
+  }
+
+  function smoke(pos, size) {
+    var m = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
+      color: 0x6d6152, transparent: true, opacity: 0.5, depthWrite: false
+    }));
+    m.position.copy(pos);
+    m.scale.setScalar(size || 1);
+    scene.add(m);
+    fx.push({ m: m, t: 0, life: 2.2, kind: "smoke", r: (size || 1) * 2.6 });
   }
 
   function stepFx(dt) {
@@ -539,10 +639,64 @@
       } else if (f.kind === "puff") {
         f.m.scale.setScalar(0.6 + f.r * k);
         f.m.material.opacity = 0.7 * (1 - k);
+      } else if (f.kind === "shock") {
+        f.m.scale.setScalar(0.5 + f.r * k);
+        f.m.material.opacity = 0.75 * (1 - k) * (1 - k);
+      } else if (f.kind === "smoke") {
+        f.m.scale.setScalar((f.r / 2.6) + f.r * k);
+        f.m.position.y += dt * 1.1;
+        f.m.material.opacity = 0.5 * (1 - k);
+      } else if (f.kind === "flash") {
+        f.m.scale.setScalar(f.m.scale.x * (1 - dt * 6));
+        f.m.material.opacity = 0.95 * (1 - k);
       } else {
         f.m.material.opacity = 0.95 * (1 - k);
       }
     }
+  }
+
+  // camera shake that falls off with distance from the blast
+  function shakeAt(pos, power) {
+    var d = camera.position.distanceTo(pos);
+    var k = clamp(1 - d / 42, 0, 1);
+    shake = Math.max(shake, power * k * k);
+  }
+
+  /* ---------------------------------------------------------------- his own rifle */
+  var viewGun = new THREE.Group();
+  (function () {
+    var bodyM = new THREE.MeshStandardMaterial({ color: 0x2f3529, roughness: 0.6, metalness: 0.5 });
+    var gripM = new THREE.MeshStandardMaterial({ color: 0x1d2018, roughness: 0.9 });
+    var body = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.5), bodyM);
+    viewGun.add(body);
+    var bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 6), gripM);
+    bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.01, -0.42); viewGun.add(bar);
+    var mag = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.09), gripM);
+    mag.position.set(0, -0.11, 0.02); viewGun.add(mag);
+    var stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.24), gripM);
+    stock.position.set(0, -0.02, 0.34); viewGun.add(stock);
+    var hand = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.11, 0.12), SKIN);
+    hand.position.set(0.01, -0.08, 0.12); viewGun.add(hand);
+    var sight = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.02), gripM);
+    sight.position.set(0, 0.08, -0.05); viewGun.add(sight);
+    viewGun.position.set(0.13, -0.31, -0.98);
+    viewGun.rotation.set(0.03, 0.10, 0.02);
+    viewGun.scale.setScalar(0.92);
+    camera.add(viewGun);
+    scene.add(camera);
+  })();
+  var gunFlash = new THREE.Mesh(SPH, new THREE.MeshBasicMaterial({
+    color: 0xffe3a0, transparent: true, opacity: 0.95, depthWrite: false, blending: THREE.AdditiveBlending
+  }));
+  gunFlash.position.set(0, 0.01, -0.64);
+  gunFlash.scale.setScalar(0.16);
+  gunFlash.visible = false;
+  viewGun.add(gunFlash);
+  var gunKick = 0, gunFlashT = 0;
+
+  var _mz = new THREE.Vector3();
+  function muzzlePoint() {
+    return _mz.set(0.13, -0.24, -1.32).applyMatrix4(camera.matrixWorld);
   }
 
   /* ---------------------------------------------------------------- enemies */
@@ -551,25 +705,29 @@
 
   function spawnEnemy(type) {
     var g = type === "tank" ? makeTank() : makeSoldier();
-    var x = (Math.random() - 0.5) * 28;
-    var z = -42 - Math.random() * 20;
+    var x = (Math.random() - 0.5) * 16;
+    var z = -26 - Math.random() * 12;
     g.position.set(x, 0, z);
-    g.scale.setScalar(type === "tank" ? 1.15 : 1.3);
-    g.rotation.y = Math.PI + (Math.random() - 0.5) * 0.2;   // facing the line
+    g.scale.setScalar(type === "tank" ? 1.15 : 1.12);
+    g.rotation.y = 0;                       // the models face +z, which is the defence line
     scene.add(g);
     var e = {
       type: type, g: g, hp: type === "tank" ? 300 : 60,
-      x: x, z: z, speed: type === "tank" ? 1.8 : 2.7,
-      fireT: 2 + Math.random() * 3, dead: false, wob: Math.random() * TAU
+      x: x, z: z, speed: type === "tank" ? 1.7 : (3.4 + Math.random() * 1.5),
+      state: "run", stateT: 0, fireT: 1.2 + Math.random() * 2.4, recoil: 0,
+      burst: 0, shotT: 0, anim: Math.random() * 6, wob: Math.random() * TAU,
+      dead: false, deadT: 0, fall: 0, lastStep: 0, dustT: 0, hitT: 0
     };
     enemies.push(e);
     return e;
   }
 
   function killEnemy(e, i) {
+    if (e.dead) return;
     e.dead = true;
-    scene.remove(e.g);
-    enemies.splice(i, 1);
+    e.deadT = 0;
+    e.state = "dead";
+    e.fallDir = Math.random() < 0.5 ? -1 : 1;
     kills++;
   }
 
@@ -578,6 +736,7 @@
   var hp = BASE_HP, kills = 0, shots = 0, hits = 0, wave = 0;
   var elapsed = 0, betweenT = 0, spawnT = 0, countT = 0;
   var camYaw = 0, zoom = 0, shake = 0;
+  var playerX = 0, moveDir = 0, camBob = 0, walkT = 0;
 
   var WEAPONS = {
     sniper: { dmg: 70, ammo: 14, max: 14, rate: 0.75, cool: 0, splash: 0, name: "قناصة" },
@@ -590,8 +749,8 @@
   var ndc = new THREE.Vector2();
 
   function updateCam() {
-    camera.position.set(0, 3.1, 10.5);
-    var d = new THREE.Vector3(Math.sin(camYaw), -0.11, -Math.cos(camYaw));
+    camera.position.set(playerX + Math.sin(walkT) * 0.05, 2.72 + camBob, 7.9);
+    var d = new THREE.Vector3(Math.sin(camYaw), -0.095, -Math.cos(camYaw));
     camera.lookAt(camera.position.x + d.x, camera.position.y + d.y, camera.position.z + d.z);
   }
 
@@ -603,8 +762,9 @@
     var best = null, bestD = 1e9;
     for (var i = 0; i < enemies.length; i++) {
       var e = enemies[i];
-      var c = new THREE.Vector3(e.x, e.type === "tank" ? 1.3 : 1.1, e.z);
-      var s = new THREE.Sphere(c, e.type === "tank" ? 2.8 : 1.15);
+      if (e.dead) continue;
+      var c = new THREE.Vector3(e.x, e.type === "tank" ? 1.3 : 1.05, e.z);
+      var s = new THREE.Sphere(c, e.type === "tank" ? 2.9 : 1.35);
       if (ray.ray.intersectsSphere(s)) {
         var d = camera.position.distanceTo(c);
         if (d < bestD) { bestD = d; best = e; }
@@ -613,25 +773,40 @@
     return best;
   }
 
-  function hurtLine(amount) {
+  function hurtLine(amount, soft) {
     hp = Math.max(0, hp - amount);
-    var f = $("flash");
-    f.classList.add("on");
-    setTimeout(function () { f.classList.remove("on"); }, 130);
-    shake = 0.5;
+    if (!soft) {
+      var f = $("flash");
+      f.classList.add("on");
+      setTimeout(function () { f.classList.remove("on"); }, 130);
+    }
+    shake = Math.max(shake, soft ? 0.16 : 0.5);
     if (hp <= 0 && state === "play") endGame(false);
   }
 
   function damage(e, idx, amount) {
-    if (idx < 0) return;
+    if (!e || e.dead) return;
     e.hp -= (amount || WEAPONS[cur].dmg);
+    e.hitT = 0.18;
     if (e.hp <= 0) {
       var c = new THREE.Vector3(e.x, e.type === "tank" ? 1.4 : 1.0, e.z);
-      boom(c, e.type === "tank" ? 7 : 3, e.type === "tank" ? 0xff9a3d : 0xffc46a);
-      if (e.type === "tank") { boom(c.clone().setY(2.4), 9, 0xffd08a); shake = 0.8; }
+      boom(c, e.type === "tank" ? 7 : 2.4, e.type === "tank" ? 0xff9a3d : 0xffc46a);
+      shock(c, e.type === "tank" ? 10 : 3);
+      smoke(new THREE.Vector3(e.x, 0.6, e.z), e.type === "tank" ? 1.6 : 0.7);
+      if (e.type === "tank") { boom(c.clone().setY(2.4), 9, 0xffd08a); shakeAt(c, 0.9); }
+      // soldiers nearby dive for cover when one of them goes down
+      if (e.type === "soldier") {
+        for (var j = 0; j < enemies.length; j++) {
+          var o = enemies[j];
+          if (o === e || o.dead || o.type !== "soldier") continue;
+          if (Math.hypot(o.x - e.x, o.z - e.z) < 8 && Math.random() < 0.6) {
+            o.state = "dive"; o.stateT = 0.9;
+          }
+        }
+      }
       killEnemy(e, idx);
     } else {
-      puff(new THREE.Vector3(e.x, e.type === "tank" ? 1.6 : 1.2, e.z), 1.2);
+      puff(new THREE.Vector3(e.x, e.type === "tank" ? 1.6 : 1.2, e.z), 0.9);
     }
   }
 
@@ -642,25 +817,30 @@
     if (w.ammo <= 0) { toast("مفيش ذخيرة — غيّر السلاح"); return; }
     w.ammo--; w.cool = w.rate; shots++;
     zoom = cur === "sniper" ? 1 : 0.5;
+    gunKick = 1; gunFlashT = 0.055;
 
-    var muzzle = new THREE.Vector3(0.3, 1.9, 12.2);
+    var muzzle = muzzlePoint().clone();
+    flash(muzzle, cur === "rpg" ? 0.5 : 0.28, 0xffe6a8);
     var e = pick(px, py);
     if (!e) {
       var far = new THREE.Vector3();
       ray.ray.at(160, far);
-      tracer(muzzle, far, cur === "rpg" ? 0xffb457 : 0xfff2b0, cur === "rpg" ? 0.14 : 0.05, 0.1);
-      if (cur === "rpg") puff(new THREE.Vector3(far.x, 0.4, far.z), 3);
+      tracer(muzzle, far, cur === "rpg" ? 0xffb457 : 0xfff2b0, cur === "rpg" ? 0.14 : 0.045, 0.1);
+      if (cur === "rpg") { puff(new THREE.Vector3(far.x, 0.4, far.z), 3); shock(new THREE.Vector3(far.x, 0, far.z), 5); }
       updateAmmo();
       return;
     }
     hits++;
     var c = new THREE.Vector3(e.x, e.type === "tank" ? 1.3 : 1.1, e.z);
-    tracer(muzzle, c, cur === "rpg" ? 0xffb457 : 0xfff2b0, cur === "rpg" ? 0.16 : 0.05, 0.1);
+    tracer(muzzle, c, cur === "rpg" ? 0xffb457 : 0xfff2b0, cur === "rpg" ? 0.16 : 0.045, 0.1);
     if (cur === "rpg") {
       boom(c.clone(), 6, 0xffa53d);
+      shock(c.clone().setY(0), 7);
+      shakeAt(c, 0.5);
       var victims = enemies.slice();
       for (var i = victims.length - 1; i >= 0; i--) {
         var o = victims[i];
+        if (o.dead) continue;
         var d = Math.hypot(o.x - e.x, o.z - e.z);
         if (d <= WEAPONS.rpg.splash) damage(o, enemies.indexOf(o), d < 2 ? 190 : 110);
       }
@@ -673,7 +853,7 @@
   /* ---------------------------------------------------------------- waves */
   function startWave() {
     wave++;
-    var soldiers = 3 + wave * 2;
+    var soldiers = 4 + wave * 2;
     var tanks = Math.floor(wave / 2);
     spawnQueue = [];
     for (var i = 0; i < soldiers; i++) spawnQueue.push("soldier");
@@ -767,6 +947,20 @@
     });
   }
 
+  // hold ◀ or ▶ to walk along the line
+  var mvBtns = document.querySelectorAll(".mv");
+  for (var mi = 0; mi < mvBtns.length; mi++) {
+    (function (b) {
+      var d = parseInt(b.getAttribute("data-d"), 10);
+      var down = function (ev) { ev.preventDefault(); moveDir = d; b.classList.add("on"); };
+      var up = function () { if (moveDir === d) moveDir = 0; b.classList.remove("on"); };
+      b.addEventListener("pointerdown", down);
+      b.addEventListener("pointerup", up);
+      b.addEventListener("pointerleave", up);
+      b.addEventListener("pointercancel", up);
+      b.addEventListener("contextmenu", function (ev) { ev.preventDefault(); });
+    })(mvBtns[mi]);
+  }
   /* ---------------------------------------------------------------- game flow */
   function resupply() {
     WEAPONS.sniper.ammo = Math.min(WEAPONS.sniper.max, WEAPONS.sniper.ammo + 6);
@@ -781,6 +975,8 @@
     spawnQueue = [];
     hp = BASE_HP; kills = 0; shots = 0; hits = 0; wave = 0;
     elapsed = 0; betweenT = 0; spawnT = 0; camYaw = 0; zoom = 0; shake = 0;
+    playerX = 0; moveDir = 0; camBob = 0; walkT = 0; gunKick = 0; gunFlashT = 0;
+    gunFlash.visible = false;
     cur = "sniper";
     for (var k in WEAPONS) { WEAPONS[k].ammo = WEAPONS[k].max; WEAPONS[k].cool = 0; }
     lastHud = { hp: -1, wave: "", kills: -1, time: "" };
@@ -823,46 +1019,200 @@
     if (document.hidden && state === "play") { state = "pause"; $("pauseBox").classList.remove("hide"); }
   });
 
+  /* ---------------------------------------------------------------- soldiers & tanks */
+  var _v = new THREE.Vector3();
+
+  function soldierShoot(e) {
+    var sc = e.g.scale.x;
+    var tip = new THREE.Vector3(e.x + 0.17 * sc, 0.68 * sc, e.z + 0.74 * sc);
+    flash(tip, 0.42, 0xffe0a0);
+    var tx = playerX + (Math.random() - 0.5) * 2.2;
+    var to = new THREE.Vector3(tx, 1.55 + Math.random() * 0.5, 7.2);
+    tracer(tip, to, 0xffd27a, 0.05, 0.09);
+    if (Math.random() < 0.24) {
+      puff(new THREE.Vector3(tx, 1.5, 3.4), 0.7);
+      hurtLine(1.3, true);
+    }
+  }
+
+  function soldierUpdate(e, dt) {
+    var u = e.g.userData;
+    var L = u.legs[0], R = u.legs[1], AL = u.arms[0], AR = u.arms[1];
+
+    if (e.state === "dead") {
+      e.deadT += dt;
+      var f = Math.min(1, e.deadT / 0.4);
+      u.hip.rotation.x = e.fallDir * 1.5 * f;
+      u.hip.position.y = 0.94 - 0.72 * f;
+      L.thigh.rotation.x = 0.25; R.thigh.rotation.x = -0.2;
+      L.knee.rotation.x = 0.6; R.knee.rotation.x = 0.35;
+      AL.rotation.x = -1.2; AR.rotation.x = -1.0;
+      if (e.deadT > 2.8) {
+        e.g.position.y -= dt * 0.85;                 // sinks into the sand
+        if (e.deadT > 3.6) { scene.remove(e.g); e.gone = true; }
+      }
+      return;
+    }
+
+    if (e.hitT > 0) e.hitT -= dt;
+
+    if (e.state === "run") {
+      e.anim += dt * (4.4 + e.speed * 1.05);
+      var s = Math.sin(e.anim);
+      L.thigh.rotation.x = s * 0.88;
+      R.thigh.rotation.x = -s * 0.88;
+      L.knee.rotation.x = Math.max(0, -Math.sin(e.anim - 0.45)) * 1.25;
+      R.knee.rotation.x = Math.max(0, Math.sin(e.anim - 0.45)) * 1.25;
+      AL.rotation.x = -0.65 - s * 0.75;
+      AR.rotation.x = -0.65 + s * 0.75;
+      u.hip.rotation.x = -0.15;
+      u.hip.position.y = 0.94 + Math.abs(s) * 0.055;
+      u.head.rotation.x = 0.14;
+
+      e.z += e.speed * dt;
+      e.x += Math.sin(e.anim * 0.32 + e.wob) * 0.55 * dt;      // weaving as he runs
+      e.x += (playerX - e.x) * 0.16 * dt;                      // and closing on him
+      e.x = clamp(e.x, -15, 15);
+
+      var phase = Math.floor(e.anim / Math.PI);
+      if (phase !== e.lastStep) {
+        e.lastStep = phase;
+        if (fx.length < 60) puff(new THREE.Vector3(e.x, 0.1, e.z), 0.45);
+      }
+
+      e.fireT -= dt;
+      if (e.fireT <= 0 && e.z < -3) {
+        e.state = "fire";
+        e.stateT = 0.85 + Math.random() * 0.7;
+        e.burst = 2 + (Math.random() * 3 | 0);
+        e.shotT = 0.05;
+      }
+    } else if (e.state === "fire") {
+      e.stateT -= dt;
+      L.thigh.rotation.x = -0.42; R.thigh.rotation.x = 0.36;
+      L.knee.rotation.x = 0.6; R.knee.rotation.x = 0.3;
+      AL.rotation.x = -1.5; AR.rotation.x = -1.3;
+      u.hip.rotation.x = 0.05;
+      u.hip.position.y = 0.85;
+      u.head.rotation.x = -0.08;
+
+      if (e.burst > 0) {
+        e.shotT -= dt;
+        if (e.shotT <= 0) { e.shotT = 0.12 + Math.random() * 0.05; e.burst--; soldierShoot(e); }
+      }
+      if (e.stateT <= 0) { e.state = "run"; e.fireT = 1.8 + Math.random() * 2.4; }
+    } else if (e.state === "dive") {
+      e.stateT -= dt;
+      var p = 1 - e.stateT / 0.9;
+      var k = p < 0.3 ? p / 0.3 : (p > 0.72 ? Math.max(0, (1 - p) / 0.28) : 1);
+      u.hip.rotation.x = 1.2 * k;
+      u.hip.position.y = 0.94 - 0.5 * k;
+      L.thigh.rotation.x = -0.5 * k; R.thigh.rotation.x = 0.4 * k;
+      L.knee.rotation.x = 1.0 * k; R.knee.rotation.x = 0.8 * k;
+      AL.rotation.x = -1.5 * k; AR.rotation.x = -1.5 * k;
+      u.head.rotation.x = -0.35 * k;
+      if (e.stateT <= 0) { e.state = "run"; e.fireT = 0.8 + Math.random(); }
+    }
+
+    if (e.hitT > 0) u.hip.rotation.x -= e.hitT * 0.8;
+  }
+
+  function tankUpdate(e, dt) {
+    var u = e.g.userData;
+    e.z += e.speed * dt;
+    e.x += Math.sin(elapsed * 0.5 + e.wob) * 0.25 * dt;
+
+    // turret swings round to aim at him
+    var want = clamp(Math.atan2(playerX - e.x, 7.9 - e.z), -0.55, 0.55);
+    u.turret.rotation.y += (want - u.turret.rotation.y) * Math.min(1, dt * 1.6);
+
+    // recoil easing
+    if (e.recoil > 0) { e.recoil = Math.max(0, e.recoil - dt * 2.2); }
+    u.barrel.position.z = 1.5 - e.recoil * 0.42;
+
+    // track dust
+    e.dustT -= dt;
+    if (e.dustT <= 0) {
+      e.dustT = 0.45;
+      if (fx.length < 60) puff(new THREE.Vector3(e.x + (Math.random() - 0.5) * 3, 0.15, e.z - 2), 1.1);
+    }
+
+    e.fireT -= dt;
+    if (e.fireT <= 0 && e.z < -7) {
+      e.fireT = 4.6 + Math.random() * 3.2;
+      e.recoil = 1;
+      e.g.updateMatrixWorld();
+      var tip = u.barrel.getWorldPosition(new THREE.Vector3());
+      flash(tip, 0.9, 0xffd08a);
+      var tx = playerX + (Math.random() - 0.5) * 12;
+      var tz = 3 + Math.random() * 6;
+      var tgt = new THREE.Vector3(tx, 0.5, tz);
+      tracer(tip, tgt, 0xffb457, 0.15, 0.24);
+      boom(new THREE.Vector3(tx, 0.8, tz), 3.6, 0xffa53d);
+      shock(new THREE.Vector3(tx, 0, tz), 7);
+      puff(new THREE.Vector3(tx, 0.5, tz), 2.8);
+      shakeAt(new THREE.Vector3(tx, 0, tz), 0.9);
+      var off = Math.abs(tx - playerX);
+      if (off < 3) hurtLine(9);
+      else if (off < 6) hurtLine(3, true);
+    }
+  }
+
   /* ---------------------------------------------------------------- step */
   function step(dt) {
     elapsed += dt;
     for (var k in WEAPONS) if (WEAPONS[k].cool > 0) WEAPONS[k].cool = Math.max(0, WEAPONS[k].cool - dt);
 
-    if (spawnQueue.length && enemies.length < 12) {
+    // walk along the line
+    if (moveDir !== 0) {
+      playerX = clamp(playerX + moveDir * 7.5 * dt, -11, 11);
+      walkT += dt * 9;
+      camBob = Math.sin(walkT * 2) * 0.045;
+    } else {
+      camBob += (0 - camBob) * Math.min(1, dt * 6);
+      walkT += dt * 2;
+    }
+
+    // his rifle: recoil and muzzle flash
+    if (gunKick > 0) gunKick = Math.max(0, gunKick - dt * 5);
+    viewGun.position.z = -0.98 + gunKick * 0.1;
+    viewGun.rotation.x = 0.03 - gunKick * 0.12;
+    if (gunFlashT > 0) { gunFlashT -= dt; gunFlash.visible = gunFlashT > 0; }
+    else if (gunFlash.visible) gunFlash.visible = false;
+
+    // keep the field busy but never crowded
+    var live = 0;
+    for (var q = 0; q < enemies.length; q++) if (!enemies[q].dead) live++;
+    if (spawnQueue.length && live < 10) {
       spawnT -= dt;
-      if (spawnT <= 0) { spawnEnemy(spawnQueue.shift()); spawnT = 1.0 + Math.random() * 0.6; }
+      if (spawnT <= 0) { spawnEnemy(spawnQueue.shift()); spawnT = 0.7 + Math.random() * 0.7; }
     }
 
     for (var i = enemies.length - 1; i >= 0; i--) {
       var e = enemies[i];
-      e.z += e.speed * dt;
-      e.g.position.z = e.z;
-      if (e.type === "soldier") {
-        e.wob += dt * 8;
-        var legs = e.g.userData.legs;
-        legs[0].rotation.x = Math.sin(e.wob) * 0.55;
-        legs[1].rotation.x = -Math.sin(e.wob) * 0.55;
-        e.g.position.y = Math.abs(Math.sin(e.wob)) * 0.05;
-      } else {
-        e.fireT -= dt;
-        if (e.fireT <= 0 && e.z < -14) {
-          e.fireT = 5.5 + Math.random() * 4;
-          var tip = new THREE.Vector3(e.x, 1.7, e.z + 2.7);
-          var tgt = new THREE.Vector3((Math.random() - 0.5) * 8, 1.1, 11.2);
-          tracer(tip, tgt, 0xffb457, 0.13, 0.2);
-          boom(tgt, 3, 0xffa53d);
-          hurtLine(4);
-          if (state !== "play") return;
-        }
+      if (e.gone) { enemies.splice(i, 1); continue; }
+      if (e.dead) {
+        if (e.type === "tank") { scene.remove(e.g); enemies.splice(i, 1); continue; }
+        soldierUpdate(e, dt);
+        continue;
       }
-      if (e.z > 0.4) {
-        hurtLine(e.type === "tank" ? 18 : 6);
+      if (e.type === "tank") tankUpdate(e, dt); else soldierUpdate(e, dt);
+      e.g.position.x = e.x;
+      e.g.position.z = e.z;
+
+      if (e.z > 0.6) {                        // he got to the sandbags
+        if (e.type === "tank") {
+          boom(new THREE.Vector3(e.x, 1.2, e.z), 7, 0xffa53d);
+          shock(new THREE.Vector3(e.x, 0, e.z), 9);
+          shakeAt(new THREE.Vector3(e.x, 0, e.z), 1);
+        }
+        hurtLine(e.type === "tank" ? 18 : 7);
         killEnemy(e, i);
         if (state !== "play") return;
       }
     }
 
-    if (!spawnQueue.length && !enemies.length) {
+    if (!spawnQueue.length && !live) {
       if (betweenT === 0) {
         if (wave >= WAVES) { endGame(true); return; }
         betweenT = 0.0001;
