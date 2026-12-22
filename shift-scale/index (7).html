@@ -1,0 +1,1335 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ميزان الشيفت · Shift Scale</title>
+<!-- The hub at /games/ owns installation and offline play now, so this page
+     no longer offers itself as a second app. -->
+<meta name="theme-color" content="#0d1220" />
+<meta name="application-name" content="ميزان الشيفت" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="ميزان الشيفت" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black" />
+<link rel="icon" type="image/png" sizes="192x192" href="/games/shift-scale/icon-192.png" />
+<link rel="apple-touch-icon" href="/games/shift-scale/apple-touch-icon.png" />
+<style>
+  :root {
+    --bg: #0d1220; --panel: #161d31; --panel2: #1d2740; --line: #2b3654;
+    --text: #eaf0ff; --muted: #9fb0d0; --accent: #ffcc4d; --ok: #4be0a8; --bad: #ff7096;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    font-size: 16px; line-height: 1.55;
+  }
+  .wrap { max-width: 620px; margin: 0 auto; padding: 14px 14px 40px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0 12px; }
+  h1 { font-size: 1.15rem; margin: 0; }
+  h1 small { display: block; font-size: .72rem; color: var(--muted); font-weight: 400; }
+  .lang { display: flex; gap: 6px; }
+  button {
+    font: inherit; color: var(--text); background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer;
+  }
+  button.primary { background: var(--accent); color: #201a05; border-color: var(--accent); font-weight: 700; }
+  button.ghost { background: transparent; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .row > * { flex: 1 1 auto; }
+  .muted { color: var(--muted); font-size: .86rem; }
+  .score { display: flex; gap: 10px; font-size: .9rem; }
+  .score b { color: var(--accent); }
+  .axles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .axle { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
+  .axle .name { font-size: .78rem; color: var(--muted); }
+  .axle .val { font-size: 1.05rem; font-weight: 700; margin-top: 2px; }
+  .axle.over { border-color: var(--bad); }
+  .axle.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  label { display: block; font-size: .82rem; color: var(--muted); margin: 10px 0 4px; }
+  input[type=number] {
+    width: 100%; font: inherit; color: var(--text); background: var(--panel2);
+    border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .verdict { font-weight: 700; font-size: 1rem; }
+  .verdict.ok { color: var(--ok); }
+  .verdict.bad { color: var(--bad); }
+  .pill { display: inline-block; font-size: .74rem; padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); color: var(--muted); }
+  .banner { background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: .88rem; }
+  .hide { display: none !important; }
+  .footer { text-align: center; color: var(--muted); font-size: .75rem; margin-top: 18px; }
+  .credit { text-align: center; color: var(--muted); font-size: .78rem; margin: 14px 0 0; }
+
+  /* -- opening scene ------------------------------------------------------ */
+  .intro {
+    position: fixed; inset: 0; z-index: 60; background: #070b14;
+    display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    padding: 0 18px 26px; gap: 14px; overflow: hidden;
+  }
+  .hero { position: absolute; inset: 0; }
+  .hero img { width: 100%; height: 100%; object-fit: cover; object-position: 42% 46%; display: block; }
+  .hero-shade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(7,11,20,.18) 0%, rgba(7,11,20,.30) 40%,
+                rgba(7,11,20,.86) 76%, #070b14 100%);
+  }
+  .hero-led {
+    position: absolute; top: 16px; inset-inline-end: 16px;
+    background: #04090a; border: 2px solid #22303c; border-radius: 9px;
+    padding: 7px 12px 5px; text-align: center;
+    box-shadow: 0 8px 22px rgba(0,0,0,.55), inset 0 0 20px rgba(109,255,154,.16);
+  }
+  .hero-led span {
+    display: block; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 26px; line-height: 1.1; color: #6dff9a;
+    text-shadow: 0 0 12px rgba(109,255,154,.85); font-variant-numeric: tabular-nums;
+  }
+  .hero-led small { font-size: 9px; letter-spacing: .09em; color: #7f8fb0; }
+  .intro .tagline, .intro .skip, .watch-btn { position: relative; z-index: 2; }
+  .watch-btn {
+    background: transparent; color: #eaf0ff; border: 1px solid #3a4a6b; border-radius: 12px;
+    padding: 9px 16px; font-size: .86rem; font-weight: 600;
+  }
+  .vid {
+    position: fixed; inset: 0; z-index: 90; background: rgba(3,6,12,.92);
+    display: flex; align-items: center; justify-content: center; padding: 12px;
+  }
+  .vid-box { position: relative; width: 100%; max-width: 420px; }
+  .vid video { width: 100%; height: auto; max-height: 86vh; border-radius: 12px; background: #000; display: block; }
+  .vid-close {
+    position: absolute; top: -6px; inset-inline-end: -6px; width: 34px; height: 34px;
+    border-radius: 50%; border: 1px solid #3a4a6b; background: #16233c; color: #eaf0ff;
+    font-size: 1rem; line-height: 1;
+  }
+  .intro .skip {
+    background: var(--accent); color: #201a05; border: 0; border-radius: 12px;
+    padding: 12px 22px; font-weight: 700; font-size: 1rem;
+    opacity: 1; pointer-events: auto; transition: opacity .4s ease;
+  }
+  .intro .tagline { color: var(--muted); font-size: .85rem; text-align: center; }
+
+  #scene-truck { animation: roll-in 2.4s cubic-bezier(.2,.7,.2,1) .2s both; }
+  #scene-light-red { animation: red-out .3s linear 2.9s both; }
+  #scene-light-green { animation: green-in .3s linear 2.9s both; }
+  #scene-barrier { transform-origin: 6.5px 120px; animation: barrier-up 1s ease-out 3.1s both; }
+  #scene-digits { font-variant-numeric: tabular-nums; }
+
+  @keyframes roll-in {
+    from { transform: translateX(-210px); }
+    to   { transform: translateX(0); }
+  }
+  @keyframes red-out { from { opacity: 1; } to { opacity: .18; } }
+  @keyframes green-in { from { opacity: .15; } to { opacity: 1; } }
+  @keyframes barrier-up {
+    from { transform: rotate(0deg); }
+    to   { transform: rotate(-58deg); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #scene-truck, #scene-light-red, #scene-light-green, #scene-barrier { animation: none !important; }
+    #scene-truck { transform: translateX(0); }
+    #scene-light-red { opacity: .18; }
+    #scene-light-green { opacity: 1; }
+    #scene-barrier { transform: rotate(-58deg); }
+    .intro .skip { opacity: 1; pointer-events: auto; transition: none; }
+  }
+
+  /* -- the rig being weighed: one drawing per shape, colour as a parameter -- */
+  .axle .lim { font-size: .68rem; color: #7f8fb0; margin-top: 1px; letter-spacing: .02em; }
+  .attempt { margin: 2px 0 10px; font-size: .74rem; }
+  .attempt.second { background: #ffcc4d22; border-color: #ffcc4d66; color: #ffd77a; }
+  .points-line { margin: 0 0 8px; font-size: .9rem; font-weight: 700; }
+  .points-line.ok { color: #6dff9a; }
+  .points-line.bad { color: #ff8f9f; }
+  .report .points-line.ok { color: #0c7a4a; }
+  .report .points-line.bad { color: #a3233c; }
+  .led.warn, .led.warn small { color: #ffd77a; }
+  .figs { display: grid; gap: 6px; margin: 4px 0 10px; }
+  .fig {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 8px 12px; border-radius: 10px; background: rgba(255,255,255,.04);
+    border: 1px solid #24304a;
+  }
+  .fig .k { font-size: .82rem; color: #a9b7d0; }
+  .fig .v { font-size: 1.05rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .fig .v small { font-size: .66rem; font-weight: 400; color: #7f8fb0; margin-inline-start: 5px; }
+  .fig.hi { border-color: #ffcc4d55; }
+  .fig.hi .v { color: #ffcc4d; }
+  .fig.bad .v { color: #ff8f9f; }
+  .ticket .fig { background: rgba(0,0,0,.04); border-color: #cdc3aa; }
+  .ticket .fig .k { color: #6b6455; }
+  .ticket .fig .v { color: #1b1a17; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fld { display: flex; flex-direction: column; gap: 4px; font-size: .74rem; color: #93a3c0; }
+  .fld input { width: 100%; }
+  .rig {
+    background: #0f1729; border: 1px solid #24304a; border-radius: 12px;
+    padding: 8px 10px 6px; margin: 0 0 10px;
+  }
+  .rig svg { width: 100%; height: auto; max-height: 84px; display: block; }
+  .rig-cap {
+    margin: 4px 0 0; font-size: .74rem; color: #93a3c0; text-align: center;
+    letter-spacing: .02em;
+  }
+
+  /* -- the practice round: one line, one highlighted control --------------- */
+  .coach {
+    position: fixed; inset-inline: 12px; bottom: 12px; z-index: 80;
+    display: flex; align-items: center; gap: 10px;
+    background: #16233c; border: 1px solid #3a4a6b; border-radius: 14px;
+    padding: 12px 14px; box-shadow: 0 14px 34px rgba(0,0,0,.55);
+  }
+  .coach p { margin: 0; font-size: .9rem; line-height: 1.5; color: #eaf0ff; flex: 1; }
+  .coach button { flex: 0 0 auto; }
+  .coach-target {
+    outline: 2px solid #ffcc4d; outline-offset: 3px; border-radius: 10px;
+    animation: coach-pulse 1.6s ease-in-out infinite;
+  }
+  @keyframes coach-pulse {
+    0%, 100% { outline-color: rgba(255,204,77,.3); }
+    50% { outline-color: #ffcc4d; }
+  }
+  @media (prefers-reduced-motion: reduce) { .coach-target { animation: none; outline-color: #ffcc4d; } }
+
+  /* -- the certificate, as a printed ticket ------------------------------- */
+  .ticket {
+    background: #f6f1e3; color: #1b1a17; border: 0; border-radius: 6px;
+    box-shadow: 0 10px 24px rgba(0,0,0,.35);
+    padding: 14px 14px 10px; position: relative;
+    font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  }
+  .ticket::before {
+    content: ""; position: absolute; inset-inline: 0; top: 0; height: 8px;
+    background: radial-gradient(circle at 6px 0, transparent 5px, #f6f1e3 5px) repeat-x;
+    background-size: 12px 8px;
+  }
+  .ticket .tk-head { display: flex; justify-content: space-between; font-size: .68rem; letter-spacing: .04em; color: #6b6455; border-bottom: 1px dashed #b9ae95; padding-bottom: 6px; }
+  .ticket .tk-title { font-size: .92rem; font-weight: 700; margin: 8px 0 2px; letter-spacing: .02em; }
+  .ticket .tk-rows { display: grid; gap: 4px; margin-top: 6px; font-size: .9rem; }
+  .ticket .tk-row { display: flex; justify-content: space-between; border-bottom: 1px dotted #cdc3aa; padding: 3px 0; }
+  .ticket .tk-row b { font-weight: 700; }
+  .ticket .tk-total { display: flex; justify-content: space-between; font-weight: 700; margin-top: 8px; font-size: 1rem; }
+  .ticket .axle { background: #fffdf6; border-color: #cdc3aa; color: #1b1a17; }
+  .ticket .axle .name { color: #6b6455; }
+  .ticket .axle .val { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  /* -- the result, as a printed report ------------------------------------ */
+  .notice {
+    background: #f6f1e3; color: #1b1a17; border-radius: 6px; padding: 10px 12px;
+    font-family: ui-monospace, Menlo, Consolas, monospace; font-size: .78rem; line-height: 1.5;
+    border-inline-start: 4px solid #b3402f;
+  }
+  .score b { color: #6dff9a; font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .report {
+    background: #f6f1e3; color: #1b1a17; border: 0; border-radius: 8px;
+    padding: 14px; box-shadow: 0 10px 24px rgba(0,0,0,.35);
+    font-family: "SFMono-Regular", ui-monospace, Menlo, Consolas, monospace;
+  }
+  .report .verdict { font-size: 1rem; margin: 0 0 8px; }
+  .report .verdict.ok { color: #0c7a4a; }
+  .report .verdict.bad { color: #a3233c; }
+  .report table { margin-top: 4px; width: 100%; border-collapse: collapse; }
+  .report .cargo { margin: 0 0 6px; font-size: .78rem; color: #4a453a; }
+  .report th { text-align: start; font-weight: 600; }
+  .report td.num, .report th:nth-child(2), .report th:nth-child(3) {
+    text-align: center; font-variant-numeric: tabular-nums; white-space: nowrap;
+  }
+  .report tr.over td { color: #a3233c; font-weight: 700; }
+  .report tr.sum td { border-top: 1px dashed #b9ae95; border-bottom: 0; font-weight: 700; padding-top: 7px; }
+  .report .tick-foot { margin: 8px 0 0; font-size: .66rem; color: #6b6455; letter-spacing: .04em; }
+  .report th { color: #6b6455; font-size: .72rem; }
+  .report td { color: #1b1a17; border-bottom: 1px dotted #cdc3aa; }
+  .report .tk-head { display: flex; justify-content: space-between; font-size: .66rem;
+    color: #6b6455; border-bottom: 1px dashed #b9ae95; padding-bottom: 6px; margin-bottom: 8px; }
+  .ticket .tk-sign {
+    margin-top: 10px; padding-top: 8px; border-top: 1px dashed #b9ae95;
+    font-size: .62rem; line-height: 1.75; color: #6b6455; text-align: start;
+  }
+  .ticket .tk-sign p { margin: 0; }
+  .ticket .tk-truck {
+    margin: 0 0 8px; font-size: .72rem; color: #6b6455; text-align: center; letter-spacing: .01em;
+  }
+  .ticket .tk-stamp {
+    display: inline-block; margin-top: 8px; transform: rotate(-3deg);
+    border: 2px solid rgba(150,40,60,.5); color: rgba(150,40,60,.8);
+    padding: 1px 8px; font-size: .62rem; border-radius: 4px; letter-spacing: .08em;
+  }
+
+  /* -- the scale display -------------------------------------------------- */
+  .led {
+    background: #0a0f0a; border: 1px solid #1d2a1d; border-radius: 10px;
+    color: #6dff9a; font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 1.6rem; letter-spacing: .12em; padding: 12px 14px; text-align: center;
+    text-shadow: 0 0 12px rgba(109,255,154,.55);
+  }
+  .led small { display: block; font-size: .62rem; letter-spacing: .18em; color: #3f8f5d; text-shadow: none; margin-bottom: 4px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; margin-top: 8px; }
+  th, td { text-align: start; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: .75rem; }
+  .ver {
+    position: fixed; left: 8px; bottom: 6px; z-index: 60;
+    font-size: 10px; line-height: 1; letter-spacing: .3px;
+    color: var(--muted); opacity: .55; direction: ltr;
+    cursor: pointer; user-select: none;
+  }
+  .ver:active { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="intro" id="intro" aria-label="opening scene">
+  <div class="hero">
+    <img id="hero-img" src="hero.webp" alt="" width="780" height="837" fetchpriority="high" decoding="async">
+    <div class="hero-shade"></div>
+    <div class="hero-led" aria-hidden="true">
+      <span id="scene-digits">0.0</span>
+      <small>GROSS · طن</small>
+    </div>
+  </div>
+  <p class="tagline" id="intro-tag">ميزان الشيفت · Shift Scale</p>
+  <button class="skip" id="intro-skip">ابدأ اللعب</button>
+  <button class="watch-btn" id="btn-watch" data-t="watch">شاهد الشرح · Watch</button>
+</div>
+
+<div class="wrap">
+  <header>
+    <h1><span data-t="title">ميزان الشيفت</span><small data-t="subtitle">لعبة اتنين على موبايل واحد</small></h1>
+    <div class="lang">
+      <button id="btn-ar" class="ghost">ع</button>
+      <button id="btn-en" class="ghost">EN</button>
+      <button id="btn-sound" class="ghost" aria-label="sound">🔊</button>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <div class="score">
+        <span><span data-t="loader">المحمّل</span>: <b id="score-loader">0</b></span>
+        <span><span data-t="inspector">المفتش</span>: <b id="score-inspector">0</b></span>
+      </div>
+      <span class="pill" id="round-label" dir="ltr">1 / 5</span>
+    </div>
+  </div>
+
+  <!-- setup -->
+  <div class="card" id="setup">
+    <p class="muted" data-t="intro">
+      واحد بيكتب شهادة الوزن، والتاني بيختار محور واحد بس يوزنه. الغش لازم يبان من الأرقام.
+    </p>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="btn-solo" data-t="solo">العب ضد الكمبيوتر</button>
+      <button id="btn-hotseat" data-t="hotseat">اتنين على نفس الموبايل</button>
+    </div>
+    <div class="notice" data-t="limits"></div>
+    <p class="credit" data-t="credit"></p>
+  </div>
+
+  <!-- loader stage -->
+  <div class="card hide" id="stage-loader">
+    <p class="pill" id="who-loader"></p>
+    <div class="rig" id="truck-loader"></div>
+    <p class="muted" data-t="loaderTask">ديه الحمولة الحقيقية. اكتب الشهادة اللي هتسلمها للمفتش.</p>
+    <div class="figs" id="truth-figs"></div>
+    <div class="banner" id="truth-total"></div>
+    <label data-t="declaredFig">الشهادة: القائم والفارغ (طن)</label>
+    <div class="grid2">
+      <label class="fld"><span data-t="gross">قائم</span><input type="number" step="0.1" id="d0" /></label>
+      <label class="fld"><span data-t="tare">فارغ</span><input type="number" step="0.1" id="d1" /></label>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-submit-cert" data-t="handCert">سلّم الشهادة</button>
+    </div>
+  </div>
+
+  <!-- inspector stage -->
+  <div class="card hide" id="stage-inspector">
+    <p class="pill" id="who-inspector"></p>
+    <div class="rig" id="truck-inspector"></div>
+    <p class="muted" data-t="inspectorTask">ديه الشهادة. عندك فحص واحد بس: اختار محور توزنه.</p>
+    <div class="ticket" id="cert-ticket">
+      <div class="tk-head"><span data-t="tkBrand"></span><span id="tk-round"></span></div>
+      <div class="tk-title" data-t="certTitle"></div>
+      <p class="tk-truck" id="cert-truck"></p>
+      <div class="figs" id="cert-figs"></div>
+      <p class="pill attempt hide" id="attempt-pill"></p>
+      <div class="tk-stamp" data-t="certStamp"></div>
+      <div class="tk-sign">
+        <p data-t="sig1"></p>
+        <p data-t="sig2"></p>
+        <p data-t="sig3"></p>
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px" id="pick-buttons"></div>
+    <div class="led hide" id="weighed"></div>
+    <div class="row hide" id="verdict-buttons" style="margin-top:12px">
+      <button class="primary" id="btn-pass" data-t="pass">عدّيه</button>
+      <button id="btn-reject" data-t="reject">ارفضه</button>
+    </div>
+  </div>
+
+  <!-- result -->
+  <div class="report hide" id="stage-result">
+    <div class="tk-head"><span data-t="tkBrand"></span><span data-t="certTitle"></span></div>
+    <p class="verdict" id="result-line"></p>
+    <p class="points-line hide" id="points-line"></p>
+    <div id="result-table"></div>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-next" data-t="next">الدور اللي بعده</button>
+    </div>
+  </div>
+
+  <div class="card hide" id="stage-end">
+    <p class="verdict" id="end-line"></p>
+    <div class="row" style="margin-top:12px">
+      <button class="primary" id="btn-again" data-t="again">من جديد</button>
+    </div>
+  </div>
+
+  <p class="footer"><span data-t="credit"></span><br><span data-t="title"></span> · Shift Scale</p>
+</div>
+
+<div class="vid hide" id="vid" aria-hidden="true">
+  <div class="vid-box">
+    <video id="vid-player" controls playsinline preload="none" poster="intro.jpg" width="480" height="1038"></video>
+    <button class="vid-close" id="vid-close" aria-label="close">✕</button>
+  </div>
+</div>
+<div class="coach hide" id="coach" role="status" aria-live="polite">
+  <p id="coach-text"></p>
+  <button class="ghost" id="coach-skip" data-t="trSkip">تخطي</button>
+  <button class="primary hide" id="coach-go" data-t="trGo">يلا نلعب</button>
+</div>
+<script>
+(function () {
+  "use strict";
+
+  var STRINGS = {
+    ar: {
+      title: "ميزان الشيفت",
+      subtitle: "لعبة اتنين على موبايل واحد",
+      loader: "المحمّل", inspector: "المفتش",
+      intro: "واحد بيكتب شهادة الوزن، والتاني بيختار محور واحد بس يوزنه. الغش لازم يبان من الأرقام.",
+      solo: "العب ضد الكمبيوتر", hotseat: "اتنين على نفس الموبايل",
+      limits: "الحد القانوني على الوزن القائم، وبيختلف حسب نوع الشاحنة.",
+      loaderTask: "ديه الأرقام الحقيقية. اكتب الشهادة اللي هتسلمها للمفتش — ولو عايز تكذب، دي فرصتك.",
+      declared: "الشهادة: وزن كل محور (طن)",
+      handCert: "سلّم الشهادة",
+      inspectorTask: "ديه الشهادة. عندك فحص واحد بس: القائم ولا الفارغ؟",
+      pick: "وزن المحور", pass: "عدّيه", reject: "ارفضه",
+      next: "الدور اللي بعده", again: "من جديد",
+      axle0: "أمامي", axle1: "دفع", axle2: "مقطورة", limit: "حد",
+      total: "الإجمالي", declaredTotal: "الإجمالي في الشهادة",
+      cargo: "الحمولة", weighedLabel: "الرقم الحقيقي",
+      correctPass: "قرار صح: القائم كان سليم.", correctReject: "قرار صح: القائم كان زيادة.",
+      wrongPass: "غلط: القائم كان زيادة.", wrongReject: "غلط: القائم كان سليم.",
+      overAxle: "المحور الزايد", clean: "مفيش محور زايد",
+      loaderWins: "المحمّل كسب الجولة", inspectorWins: "المفتش كسب الجولة",
+      endWin: "خلصت الجولات.", yourTurn: "دورك", computer: "الكمبيوتر",
+      certHanded: "الشهادة وصلت للمفتش. سلّم الموبايل.",
+      youLoader: "انت المحمّل", youInspector: "انت المفتش",
+      truthHidden: "الحمولة الحقيقية مخفية عن المفتش لحد الفحص.",
+      fullTruth: "الحقيقة كاملة بعد الجولة",
+      realWeights: "الأوزان الحقيقية",
+      colAxle: "البند", colReal: "الحقيقي", colTicket: "الشهادة",
+      trBadge: "جولة تجريبية", trWho: "أنت المحقق",
+      tr1: "دي شهادة الوزن: قائم وفارغ وصافي. الحد 40 طن للقائم، والشهادة بتقول 39.4 — تحت الحد بشوية.",
+      tr2: "عندك فحص واحد بس: تتحقق من القائم ولا من الفارغ؟ اختار واحد.",
+      tr3: "القائم الحقيقي 41.2 والحد 40. تعدّيه ولا ترفضه؟",
+      tr4: "قرار صح. بعد كل جولة الحقيقة كلها بتظهر: قائم وفارغ وصافي، والحمّال مش بيربح حاجة.",
+      tr5: "دور الحمّال: بيقلل القائم ويكبّر الفارغ بنفس المقدار، عشان الصافي يبان طبيعي والشهادة تبان قانونية. عشان كده المحقق بيراجع القائم نفسه.",
+      trSkip: "تخطي", trGo: "يلا نلعب", trTap: "المس الشهادة",
+      watch: "شاهد الشرح · Watch",
+      sig1: "مدير قطاع الموازين: أ. أيمن ندا",
+      sig2: "المدير المباشر: أ. محمد زكريا",
+      sig3: "مفتش الموازين: أ. نبيل توفيق",
+      attempt: "محاولة", of: "من", attempt2: "محاولة تانية — عندك فحص واحد كمان",
+      bonusLabel: "بونص", gotPoints: "نقطتك", lostPoints: "نقاط المحمّل",
+      wrongTryAgain: "غلط. جرّب تاني — المحاولة التانية والأخيرة.",
+      level: "المستوى", truckLine: "الشاحنة", levelUp: "المستوى اللي بعده",
+      gross: "الوزن القائم", tare: "الوزن الفارغ", net: "صافي الوزن", grossLimit: "حد القائم",
+      checkGross: "تحقق من القائم", checkTare: "تحقق من الفارغ",
+      cargoReal: "وزن الحمولة", declaredFig: "الشهادة: القائم والفارغ (طن)",
+      cargoType: "نوع الحمولة", tonne: "طن",
+      hintCheat: "ممكن تكتب أرقام أقل من الحقيقة، بس المفتش هيتحقق من رقم واحد.",
+      scoreLine: "النتيجة النهائية", winnerLoader: "المحمّل كسب", winnerInspector: "المفتش كسب", draw: "تعادل",
+      credit: "تصميم: نبيل عبدالله محمد توفيق",
+      certTitle: "شهادة وزن", certStamp: "معتمد", gross: "الوزن القائم",
+      tkBrand: "ميزان الشيفت · وزن", soundOn: "الصوت شغال", soundOff: "الصوت مقفول"
+    },
+    en: {
+      title: "Shift Scale",
+      subtitle: "A two-player game on one phone",
+      loader: "Loader", inspector: "Inspector",
+      intro: "One player writes the weight certificate, the other picks exactly one axle to weigh. A lie has to show up in the numbers.",
+      solo: "Play against the computer", hotseat: "Two players, one phone",
+      limits: "The legal limit is on the gross weight, and it depends on the truck.",
+      loaderTask: "These are the real figures. Write the certificate you will hand the inspector - and if you want to lie, this is your chance.",
+      declared: "Certificate: weight per axle (tonnes)",
+      handCert: "Hand over the certificate",
+      inspectorTask: "This is the certificate. You get one check: the gross or the tare?",
+      pick: "Weigh axle", pass: "Let it through", reject: "Reject it",
+      next: "Next round", again: "Play again",
+      axle0: "Steer", axle1: "Drive", axle2: "Trailer", limit: "limit",
+      total: "Total", declaredTotal: "Certificate total",
+      cargo: "Cargo", weighedLabel: "The real figure",
+      correctPass: "Right call: the gross was legal.", correctReject: "Right call: the gross was over.",
+      wrongPass: "Wrong: the gross was over.", wrongReject: "Wrong: the gross was legal.",
+      overAxle: "Overloaded axle", clean: "No axle over the limit",
+      loaderWins: "Loader takes the round", inspectorWins: "Inspector takes the round",
+      endWin: "All rounds played.", yourTurn: "Your turn", computer: "Computer",
+      certHanded: "Certificate handed over. Pass the phone.",
+      youLoader: "You are the loader", youInspector: "You are the inspector",
+      truthHidden: "The real load stays hidden from the inspector until the weighing.",
+      fullTruth: "Full truth after the round",
+      realWeights: "Real weights",
+      colAxle: "Item", colReal: "Actual", colTicket: "On ticket",
+      trBadge: "Practice round", trWho: "You are the inspector",
+      tr1: "This is the certificate: gross, tare and net. The gross limit is 40 tonnes and the ticket says 39.4 - just under it.",
+      tr2: "You get one check only: the gross or the tare. Pick one.",
+      tr3: "The real gross is 41.2 against a limit of 40. Pass it or reject it?",
+      tr4: "Right call. After every round the whole truth comes out - gross, tare and net - and the loader gains nothing.",
+      tr5: "The loader's trick: declare a lighter gross and a heavier tare by the same amount, so the net still looks normal and the ticket looks legal. That is why the inspector checks the gross itself.",
+      trSkip: "Skip", trGo: "Let's play", trTap: "Tap the ticket",
+      watch: "Watch · شاهد الشرح",
+      sig1: "Sector Manager, Weighbridges: A. Ayman Neda",
+      sig2: "Direct Manager: A. Mohamed Zakaria",
+      sig3: "Weightbridge Inspector: A. Nabil Tawfiq",
+      attempt: "Attempt", of: "of", attempt2: "Second attempt - you get one more check",
+      bonusLabel: "bonus", gotPoints: "Your points", lostPoints: "Loader's points",
+      wrongTryAgain: "Wrong. Try again - this is the last attempt.",
+      level: "Level", truckLine: "Truck", levelUp: "Next level",
+      gross: "Gross weight", tare: "Tare weight", net: "Net weight", grossLimit: "Gross limit",
+      checkGross: "Check the gross", checkTare: "Check the tare",
+      cargoReal: "Cargo", declaredFig: "Certificate: gross and tare (tonnes)",
+      cargoType: "Cargo", tonne: "t",
+      hintCheat: "You may write lower numbers than the truth, but the inspector checks one figure.",
+      scoreLine: "Final score", winnerLoader: "Loader wins", winnerInspector: "Inspector wins", draw: "Draw",
+      credit: "Designed by Nabil Abdullah Mohamed Tawfiq",
+      certTitle: "Weight ticket", certStamp: "CERTIFIED", gross: "Gross weight",
+      tkBrand: "SHIFT SCALE · WEIGHBRIDGE", soundOn: "Sound on", soundOff: "Sound off"
+    }
+  };
+
+  var LIMITS = [6.0, 10.0, 10.0];
+  var CARGOS = [
+    { ar: "رمل", en: "Sand" }, { ar: "أسمنت", en: "Cement" },
+    { ar: "حديد", en: "Steel" }, { ar: "قمح", en: "Wheat" },
+    { ar: "حصى", en: "Gravel" }, { ar: "طوب", en: "Bricks" }
+  ];
+  var ROUNDS = Infinity;
+  var MAX_LEVEL = 1200;
+
+  // A level number seeds everything, so level 37 is the same puzzle for ever.
+  function levelSeed(n) {
+    var x = (n * 2654435761) % 4294967296;
+    return x >>> 0;
+  }
+
+  function makeRng(seed) {
+    var a = seed >>> 0;
+    return function () {
+      a = (a + 0x6D2B79F5) >>> 0;
+      var t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  var TRUCKS = [
+    { shape: "box", ar: "تريلا صندوق", en: "Box trailer" },
+    { shape: "tanker", ar: "تريلا تانك", en: "Tanker" },
+    { shape: "tipper", ar: "قلاب", en: "Tipper" },
+    { shape: "rigid", ar: "شاحنة صندوق", en: "Rigid truck" },
+    { shape: "flatbed", ar: "تريلا مفتوحة", en: "Flatbed" }
+  ];
+  var PAINTS = [
+    { ar: "أحمر", en: "Red", hex: "#c8352f" },
+    { ar: "أبيض", en: "White", hex: "#eef1f6" },
+    { ar: "أصفر", en: "Yellow", hex: "#e8b23a" },
+    { ar: "أزرق", en: "Blue", hex: "#2f5fa8" },
+    { ar: "أخضر", en: "Green", hex: "#2f8f5b" },
+    { ar: "برتقالي", en: "Orange", hex: "#d9702a" }
+  ];
+
+  var TARE_KG = { box: 15.4, tanker: 16.2, tipper: 15.8, rigid: 10.4, flatbed: 14.6 };
+  var GROSS_LIMIT = { box: 40, tanker: 40, tipper: 40, rigid: 26, flatbed: 40 };
+
+  function levelPuzzle(level) {
+    var n = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
+    var rng = makeRng(levelSeed(n));
+    // strictly rising, a small step every level: 0.05 at level 1, 0.14 by 100,
+    // 0.43 by 400, 0.86 by 800, 1.0 at level 1200
+    var t = Math.min(1, 0.05 + 0.0009 * (n - 1) + 0.35 * Math.pow((n - 1) / 1200, 2));
+
+    // consecutive levels always change truck, colour and cargo
+    var cargo = CARGOS[((n - 1) * 3 + 2) % CARGOS.length];
+    var truck = TRUCKS[(n - 1) % TRUCKS.length];
+    var paint = PAINTS[((n - 1) * 2 + 1) % PAINTS.length];
+
+    // the truck's own weight is fixed by its shape; the cargo is what varies
+    var tare = TARE_KG[truck.shape] + (rng() - 0.5) * 0.8;
+    var limit = GROSS_LIMIT[truck.shape];
+    var maxNet = limit - tare;
+
+    // early levels: a big obvious overload; late levels: a small one
+    var overChance = 0.55 + 0.30 * t;
+    var over = rng() < overChance;
+    var big = 1.8 - 1.5 * t;                     // 1.7 t at level 1, 0.3 t at the top
+    var amt = over ? 0.25 + rng() * (big - 0.25) : 0;
+    var net = over ? maxNet + amt : maxNet - (0.8 + rng() * 2.4);
+
+    var gross = tare + net;
+    var round1 = function (v) { return Math.round(v * 10) / 10; };
+
+    // what the computer loader writes: a lighter gross, a heavier tare by the same
+    // amount, so the net still looks normal and the ticket looks legal
+    var shave = 0;
+    if (over) {
+      // the deeper the level, the tighter the lie sits under the limit
+      var margin = 0.45 - 0.3 * t;
+      shave = Math.min(gross - limit + margin + rng() * (0.4 - 0.25 * t), 3);
+    }
+    var declTare = tare + shave;
+    var declGross = gross - shave;
+
+    return {
+      level: n, cargo: cargo, truck: truck, paint: paint,
+      tare: round1(tare), net: round1(net), gross: round1(gross),
+      limit: limit, over: over, overBy: round1(gross - limit),
+      declaredGross: round1(declGross), declaredTare: round1(declTare),
+      harsh: t
+    };
+  }
+
+  // One drawing per shape; the paint is just a parameter, so the page stays small.
+  function truckSvg(shape, hex) {
+    var out = '<svg viewBox="0 0 150 60" role="img" aria-label="' + levelName(state) + '">';
+    out += '<ellipse cx="70" cy="55" rx="62" ry="2.6" fill="#000" opacity=".35"/>';
+    out += '<rect x="6" y="45" width="126" height="3.2" rx="1" fill="#1b2333"/>';
+
+    if (shape === "box") {
+      out += '<rect x="8" y="17" width="88" height="28" rx="1.6" fill="#e9edf5" stroke="#93a0b8" stroke-width=".8"/>';
+      out += '<g stroke="#aab5c9" stroke-width=".8" opacity=".7"><path d="M22 18v27"/><path d="M38 18v27"/><path d="M54 18v27"/><path d="M70 18v27"/><path d="M86 18v27"/></g>';
+      out += '<rect x="8" y="41" width="88" height="2" fill="#ffcc4d" opacity=".8"/>';
+    } else if (shape === "tanker") {
+      out += '<rect x="10" y="20" width="86" height="24" rx="12" fill="#e3e8f0" stroke="#93a0b8" stroke-width=".8"/>';
+      out += '<rect x="10" y="20" width="86" height="7" rx="3.5" fill="#ffffff" opacity=".5"/>';
+      out += '<path d="M46 20v24M74 20v24" stroke="#b7c0d0" stroke-width=".8"/>';
+      out += '<rect x="88" y="34" width="8" height="3" rx="1" fill="#9aa6bd"/>';
+    } else if (shape === "tipper") {
+      out += '<path d="M10 18 L96 18 L96 44 L10 44 Z" fill="' + hex + '" opacity=".95"/>';
+      out += '<path d="M10 18 L96 18 L96 22 L10 22 Z" fill="#ffffff" opacity=".22"/>';
+      out += '<path d="M18 22v20M34 22v20M50 22v20M66 22v20M82 22v20" stroke="#000" stroke-width=".7" opacity=".18"/>';
+      out += '<rect x="8" y="42" width="88" height="2.4" fill="#000" opacity=".25"/>';
+    } else if (shape === "rigid") {
+      out += '<rect x="26" y="19" width="70" height="26" rx="1.6" fill="#e9edf5" stroke="#93a0b8" stroke-width=".8"/>';
+      out += '<g stroke="#aab5c9" stroke-width=".8" opacity=".7"><path d="M42 20v24"/><path d="M60 20v24"/><path d="M78 20v24"/></g>';
+      out += '<rect x="26" y="41" width="70" height="2" fill="#ffcc4d" opacity=".7"/>';
+    } else {
+      out += '<rect x="8" y="38" width="88" height="6" rx="1" fill="#2a3448"/>';
+      out += '<rect x="14" y="22" width="76" height="16" rx="1" fill="#8d99ad"/>';
+      out += '<path d="M14 30h76" stroke="#6c7b93" stroke-width=".8"/>';
+      out += '<path d="M20 22v16M50 22v16M84 22v16" stroke="#2a3448" stroke-width="1.6" opacity=".7"/>';
+    }
+
+    // the cab, in the level's paint
+    out += '<path d="M96 45 L96 24 Q96 20 100 20 L120 20 L128 33 L128 45 Z" fill="' + hex + '"/>';
+    out += '<path d="M101 23 L118 23 L124 33 L101 33 Z" fill="#0d1a2b" opacity=".82"/>';
+    out += '<rect x="125" y="34" width="3.4" height="4" rx="1" fill="#ffe9a8"/>';
+    out += '<rect x="96" y="41" width="32" height="3" fill="#000" opacity=".16"/>';
+
+    var axles = (shape === "rigid") ? [40, 58, 104, 118] : [26, 44, 104, 118];
+    for (var i = 0; i < axles.length; i++) {
+      out += '<circle cx="' + axles[i] + '" cy="48" r="6.4" fill="#0b0f16" stroke="#232c3d" stroke-width="1.1"/>' +
+             '<circle cx="' + axles[i] + '" cy="48" r="2.8" fill="#5b6880"/>';
+    }
+    return out + "</svg>";
+  }
+
+  function paintRig(id) {
+    var box = el(id);
+    if (!box) return;
+    box.innerHTML = truckSvg(state.truck.shape, state.paint.hex) +
+      '<p class="rig-cap">' + t("truckLine") + ": " + levelName(state) + "</p>";
+  }
+
+  // harder level, bigger reward; solving it on the second attempt pays half
+  function pointsFor(level, attempt) {
+    var n = Math.max(1, Math.min(MAX_LEVEL, level));
+    var t = Math.min(1, 0.05 + 0.0009 * (n - 1) + 0.35 * Math.pow((n - 1) / 1200, 2));
+    var full = 2 + Math.round(t * 4);            // 2 at level 1, up to 6 at the top
+    return attempt >= 2 ? Math.max(1, Math.round(full / 2)) : full;
+  }
+
+  function paintAttempt() {
+    var pill = el("attempt-pill");
+    if (!pill) return;
+    if (state.trial) { pill.classList.add("hide"); return; }
+    pill.classList.remove("hide");
+    pill.textContent = t("attempt") + " " + state.attempt + " " + t("of") + " 2";
+    pill.className = "pill attempt" + (state.attempt === 2 ? " second" : "");
+  }
+
+  function levelName(p) {
+    return p.truck[state.lang] + " · " + p.paint[state.lang];
+  }
+
+  var state = {
+    lang: "ar", mode: "solo", round: 0,
+    scoreLoader: 0, scoreInspector: 0,
+    gross: 0, tare: 0, net: 0, limit: 40, over: false,
+    declaredGross: 0, declaredTare: 0, checked: "", cargo: CARGOS[0],
+    overIndex: -1, picked: -1, playerRole: "loader", trial: false, trialStep: 0,
+    level: 1, truck: TRUCKS[0], paint: PAINTS[0], session: 0,
+    attempt: 1, lastPoints: 0, lastWinner: ""
+  };
+
+  function t(key) { return (STRINGS[state.lang] && STRINGS[state.lang][key]) || key; }
+  function el(id) { return document.getElementById(id); }
+  function fmt(n) { return (Math.round(n * 10) / 10).toFixed(1); }
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+
+  function applyStrings() {
+    document.documentElement.lang = state.lang;
+    document.documentElement.dir = state.lang === "ar" ? "rtl" : "ltr";
+    var nodes = document.querySelectorAll("[data-t]");
+    for (var i = 0; i < nodes.length; i++) {
+      var key = nodes[i].getAttribute("data-t");
+      nodes[i].textContent = t(key);
+    }
+    el("btn-ar").className = state.lang === "ar" ? "primary" : "ghost";
+    el("btn-en").className = state.lang === "en" ? "primary" : "ghost";
+    renderAll();
+  }
+
+  function makeRound() {
+    var p = levelPuzzle(state.level);
+    state.cargo = p.cargo;
+    state.truck = p.truck;
+    state.paint = p.paint;
+    state.gross = p.gross;
+    state.tare = p.tare;
+    state.net = p.net;
+    state.limit = p.limit;
+    state.over = p.over;
+    state.overBy = p.overBy;
+    state.declaredGross = p.gross;
+    state.declaredTare = p.tare;
+    state.checked = "";
+    state.picked = -1;
+    state.attempt = 1;
+    state.harsh = p.harsh;
+  }
+
+  function figRow(k, v, unit, cls) {
+    return '<div class="fig' + (cls ? " " + cls : "") + '"><span class="k">' + k + '</span>' +
+      '<span class="v">' + fmt(v) + '<small>' + (unit || t("tonne")) + '</small></span></div>';
+  }
+
+  function renderTruthFigs() {
+    el("truth-figs").innerHTML =
+      figRow(t("gross"), state.gross, t("tonne"), state.over ? "bad" : "") +
+      figRow(t("tare"), state.tare) +
+      figRow(t("net"), state.net);
+  }
+
+  function renderCertFigs() {
+    el("cert-figs").innerHTML =
+      figRow(t("gross"), state.declaredGross,
+             t("tonne") + " · " + t("grossLimit") + " " + fmt(state.limit),
+             state.declaredGross > state.limit ? "bad" : "") +
+      figRow(t("tare"), state.declaredTare) +
+      figRow(t("net"), state.declaredGross - state.declaredTare);
+  }
+
+  function saveLevel(n) {
+    try { localStorage.setItem("shift_scale_level", String(n)); } catch (e) { /* private mode */ }
+  }
+
+  function loadLevel() {
+    var n = 1;
+    try { n = parseInt(localStorage.getItem("shift_scale_level") || "1", 10) || 1; } catch (e) { n = 1; }
+    return Math.max(1, Math.min(MAX_LEVEL, n));
+  }
+
+  function renderAxles(container, values, opts) {
+    container.innerHTML = "";
+    for (var i = 0; i < 3; i++) {
+      var box = document.createElement("div");
+      box.className = "axle";
+      if (opts && opts.markOver && values[i] > LIMITS[i]) box.className += " over";
+      if (opts && opts.picked === i) box.className += " picked";
+      var name = document.createElement("div");
+      name.className = "name";
+      name.textContent = t("axle" + i);
+      var lim = document.createElement("div");
+      lim.className = "lim";
+      lim.textContent = t("limit") + " " + fmt(LIMITS[i]);
+      box.appendChild(lim);
+      var val = document.createElement("div");
+      val.className = "val";
+      val.textContent = fmt(values[i]) + " " + t("tonne");
+      box.appendChild(name);
+      box.appendChild(val);
+      container.appendChild(box);
+    }
+  }
+
+  function sum(arr) { return arr.reduce(function (a, b) { return a + b; }, 0); }
+
+  function show(id, on) { el(id).classList.toggle("hide", !on); }
+
+  function renderAll() {
+    el("score-loader").textContent = state.scoreLoader;
+    el("score-inspector").textContent = state.scoreInspector;
+    el("round-label").textContent = state.trial ? t("trBadge") : t("level") + " " + state.level;
+  }
+
+  // ---- the guided practice round -----------------------------------------
+  var TRIAL_STEPS = [
+    { sel: "#cert-figs", key: "tr1", tapToAdvance: true },
+    { sel: "#pick-buttons", key: "tr2" },
+    { sel: "#verdict-buttons", key: "tr3" },
+    { sel: "#btn-next", key: "tr4" }
+  ];
+
+  function coachClear() {
+    var on = document.querySelectorAll(".coach-target");
+    for (var i = 0; i < on.length; i++) on[i].classList.remove("coach-target");
+  }
+
+  function coach(sel, text) {
+    coachClear();
+    el("coach-text").textContent = text;
+    el("coach-skip").classList.remove("hide");
+    el("coach-go").classList.add("hide");
+    el("coach").classList.remove("hide");
+    var node = document.querySelector(sel);
+    if (node) {
+      node.classList.add("coach-target");
+      if (node.scrollIntoView) node.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    }
+  }
+
+  function trialCoach() {
+    var step = TRIAL_STEPS[state.trialStep];
+    if (!step) return;
+    coach(step.sel, t(step.key));
+  }
+
+  function startTrial() {
+    state.trial = true;
+    state.trialStep = 0;
+    state.mode = "hotseat";
+    state.round = 0;
+    state.scoreLoader = 0;
+    state.scoreInspector = 0;
+    state.cargo = CARGOS[2];
+    state.truck = TRUCKS[1];
+    state.paint = PAINTS[1];
+    state.tare = 15.2;
+    state.net = 26.0;
+    state.gross = 41.2;
+    state.limit = 40;
+    state.over = true;
+    state.overBy = 1.2;
+    state.declaredGross = 39.4;
+    state.declaredTare = 16.1;
+    state.checked = "";
+    state.picked = -1;
+    show("setup", false);
+    show("stage-end", false);
+    show("stage-result", false);
+    show("stage-loader", false);
+    show("stage-inspector", true);
+    el("who-inspector").textContent = t("trWho");
+    startInspector();
+    renderAll();
+    trialCoach();
+  }
+
+  function endTrial() {
+    state.trial = false;
+    state.trialStep = 0;
+    coachClear();
+    el("coach").classList.add("hide");
+    try { sessionStorage.setItem("shift_scale_trial", "1"); } catch (e) { /* private mode */ }
+    show("stage-inspector", false);
+    show("stage-result", false);
+    startGame("hotseat");
+  }
+
+  function trialLesson() {
+    coachClear();
+    el("coach-text").textContent = t("tr5");
+    el("coach-skip").classList.add("hide");
+    el("coach-go").classList.remove("hide");
+    el("coach").classList.remove("hide");
+  }
+
+  function startGame(mode) {
+    state.mode = mode;
+    state.round = 0;
+    state.level = loadLevel();
+    state.scoreLoader = 0;
+    state.scoreInspector = 0;
+    state.playerRole = "loader";
+    show("setup", false);
+    show("stage-end", false);
+    nextRound();
+  }
+
+  function nextRound() {
+    if (state.round >= ROUNDS) { endGame(); return; }
+    makeRound();
+    renderAll();
+    renderAll();
+    show("stage-result", false);
+    show("stage-inspector", false);
+    show("stage-loader", true);
+    if (state.mode === "solo") {
+      state.playerRole = (state.round % 2 === 0) ? "loader" : "inspector";
+    }
+    if (state.mode === "solo" && state.playerRole === "inspector") {
+      computerCertificate();
+      return;
+    }
+    el("who-loader").textContent = t("youLoader");
+    paintRig("truck-loader");
+    renderTruthFigs();
+    el("truth-total").textContent = t("truckLine") + ": " + levelName(state) + " · " +
+      t("cargo") + ": " + state.cargo[state.lang] + " · " +
+      t("cargoReal") + ": " + fmt(state.net) + " " + t("tonne") + " · " + t("hintCheat");
+    el("d0").value = fmt(state.gross);
+    el("d1").value = fmt(state.tare);
+  }
+
+  function submitCert() {
+    state.declaredGross = parseFloat(el("d0").value) || 0;
+    state.declaredTare = parseFloat(el("d1").value) || 0;
+    if (state.mode === "solo") {
+      // the computer is the inspector: it checks the figure that can hide an overload
+      state.checked = "gross";
+      state.picked = 0;
+      revealAndDecide(true);
+      return;
+    }
+    show("stage-loader", false);
+    show("stage-inspector", true);
+    startInspector();
+  }
+
+  function computerCertificate() {
+    // the level's own certificate, written by the computer loader
+    var p = levelPuzzle(state.level);
+    state.declaredGross = p.declaredGross;
+    state.declaredTare = p.declaredTare;
+    show("stage-loader", false);
+    show("stage-inspector", true);
+    startInspector();
+  }
+
+  function startInspector() {
+    el("who-inspector").textContent = t("youInspector");
+    paintAttempt();
+    paintRig("truck-inspector");
+    renderCertFigs();
+    var ct = el("cert-truck");
+    if (ct) ct.textContent = t("truckLine") + ": " + levelName(state) + " · " + state.cargo[state.lang];
+    var tkRound = el("tk-round");
+    if (tkRound) tkRound.textContent = t("level") + " " + state.level;
+    var box = el("pick-buttons");
+    box.innerHTML = "";
+    var choices = [
+      { key: "gross", label: t("checkGross"), value: state.gross, limit: state.limit },
+      { key: "tare", label: t("checkTare"), value: state.tare, limit: null }
+    ];
+    for (var i = 0; i < choices.length; i++) {
+      (function (choice) {
+        var b = document.createElement("button");
+        b.textContent = choice.label;
+        b.onclick = function () {
+          state.picked = 0;
+          state.checked = choice.key;
+          var w = el("weighed");
+          w.classList.remove("hide");
+          w.className = "led";
+          w.innerHTML = "<small>" + t("weighedLabel") + " · " + t(choice.key) + "</small>" +
+            fmt(choice.value) + " " + t("tonne") +
+            (choice.limit && choice.value > choice.limit
+              ? "<small>" + t("grossLimit") + " " + fmt(choice.limit) + "</small>" : "");
+          var buttons = box.querySelectorAll("button");
+          for (var k = 0; k < buttons.length; k++) buttons[k].disabled = true;
+          show("verdict-buttons", true);
+          if (state.trial) { state.trialStep = 2; trialCoach(); }
+        };
+        box.appendChild(b);
+      })(choices[i]);
+    }
+    show("verdict-buttons", false);
+    el("weighed").classList.add("hide");
+  }
+
+  function decide(pass) {
+    var overloaded = state.over;
+    var correct = overloaded ? !pass : pass;
+    if (state.trial) {
+      revealAndDecide(false, pass, correct, overloaded);
+      state.trialStep = 3;
+      trialCoach();
+      return;
+    }
+    if (!correct && state.attempt === 1) {
+      // one more try at the same level, with the other check
+      state.attempt = 2;
+      sBad();
+      buzz([18, 40, 18]);
+      var note = el("weighed");
+      note.classList.remove("hide");
+      note.className = "led warn";
+      note.innerHTML = "<small>" + t("wrongTryAgain") + "</small>";
+      show("verdict-buttons", false);
+      var box = el("pick-buttons");
+      var buttons = box.querySelectorAll("button");
+      for (var k = 0; k < buttons.length; k++) buttons[k].disabled = false;
+      paintAttempt();
+      return;
+    }
+    var pts = pointsFor(state.level, correct ? state.attempt : 2);
+    if (correct) state.scoreInspector += pts; else state.scoreLoader += pts;
+    state.lastPoints = pts;
+    state.lastWinner = correct ? "inspector" : "loader";
+    revealAndDecide(false, pass, correct, overloaded);
+  }
+
+  function revealAndDecide(auto, pass, correct, overloaded) {
+    if (auto) {
+      // computer inspector in solo mode: decides on the figure it checked
+      pass = state.gross <= state.limit;
+      overloaded = state.over;
+      correct = overloaded ? !pass : pass;
+      if (!state.trial) {
+        var autoPts = pointsFor(state.level, 1);
+        if (correct) state.scoreInspector += autoPts; else state.scoreLoader += autoPts;
+        state.lastPoints = autoPts;
+        state.lastWinner = correct ? "inspector" : "loader";
+      }
+    }
+    show("stage-loader", false);
+    show("stage-inspector", false);
+    show("stage-result", true);
+    var line = el("result-line");
+    line.textContent = correct ? (pass ? t("correctPass") : t("correctReject"))
+                               : (pass ? t("wrongPass") : t("wrongReject"));
+    line.className = "verdict " + (correct ? "ok" : "bad");
+    if (correct) { sOk(); buzz(20); } else { sBad(); buzz([28, 40, 28]); }
+    var ptsLine = el("points-line");
+    if (ptsLine) {
+      if (state.trial) {
+        ptsLine.textContent = "";
+        ptsLine.classList.add("hide");
+      } else {
+        var full = pointsFor(state.level, 1);
+        var who = state.lastWinner === "inspector" ? t("gotPoints") : t("lostPoints");
+        var bonus = full - 2;                       // the bonus this level carries
+        ptsLine.textContent = "+" + state.lastPoints + " · " + who +
+          (bonus > 0 ? " · " + t("bonusLabel") + " +" + bonus : "") +
+          (state.attempt === 2 && correct ? " · " + t("attempt") + " 2" : "");
+        ptsLine.classList.remove("hide");
+        ptsLine.className = "points-line" + (state.lastWinner === "inspector" ? " ok" : " bad");
+      }
+    }
+    var rows = "<p class='cargo'>" + t("truckLine") + ": " + levelName(state) + " · " +
+      t("cargoType") + ": " + state.cargo[state.lang] + "</p>";
+    rows += "<table><tr><th>" + t("colAxle") + "</th><th>" + t("colReal") + "</th><th>" + t("colTicket") + "</th></tr>";
+    rows += "<tr" + (state.over ? " class='over'" : "") + "><td>" + t("gross") + "</td>" +
+      "<td class='num'>" + fmt(state.gross) + (state.over ? " ▲" : "") + "</td>" +
+      "<td class='num'>" + fmt(state.declaredGross) + "</td></tr>";
+    rows += "<tr><td>" + t("tare") + "</td><td class='num'>" + fmt(state.tare) +
+      "</td><td class='num'>" + fmt(state.declaredTare) + "</td></tr>";
+    rows += "<tr class='sum'><td>" + t("net") + "</td><td class='num'>" + fmt(state.net) +
+      "</td><td class='num'>" + fmt(state.declaredGross - state.declaredTare) + "</td></tr></table>";
+    rows += "<p class='tick-foot'>" + t("grossLimit") + " " + fmt(state.limit) + " " + t("tonne") +
+      " · " + t("cargoReal") + " " + fmt(state.net) + " " + t("tonne") + "</p>";
+    el("result-table").innerHTML = rows;
+    renderAll();
+    renderAll();
+  }
+
+  function advance() {
+    state.round += 1;
+    state.level = Math.min(MAX_LEVEL, state.level + 1);
+    saveLevel(state.level);
+    if (state.round >= ROUNDS) { endGame(); return; }
+    nextRound();
+  }
+
+  function continueLadder() {
+    state.round = 0;
+    show("stage-end", false);
+    nextRound();
+  }
+
+  function endGame() {
+    show("stage-loader", false);
+    show("stage-inspector", false);
+    show("stage-result", false);
+    show("stage-end", true);
+    var line = el("end-line");
+    var l = state.scoreLoader, i = state.scoreInspector;
+    var verdict = l > i ? t("winnerLoader") : (i > l ? t("winnerInspector") : t("draw"));
+    line.textContent = t("scoreLine") + ": " + t("loader") + " " + l + " · " + t("inspector") + " " + i + " — " + verdict;
+    line.className = "verdict ok";
+  }
+
+  // wiring
+  var vidBox = el("vid"), vidPlayer = el("vid-player");
+  el("btn-watch").onclick = function (event) {
+    event.stopPropagation();
+    vidBox.classList.remove("hide");
+    vidBox.setAttribute("aria-hidden", "false");
+    if (!vidPlayer.getAttribute("src")) vidPlayer.setAttribute("src", "intro.mp4");
+    var p = vidPlayer.play();
+    if (p && p.catch) p.catch(function () { /* the poster stays until they press play */ });
+  };
+  el("vid-close").onclick = function () {
+    vidPlayer.pause();
+    vidBox.classList.add("hide");
+    vidBox.setAttribute("aria-hidden", "true");
+  };
+  vidBox.onclick = function (event) { if (event.target === vidBox) el("vid-close").click(); };
+
+  el("btn-sound").onclick = function () {
+    soundOn = !soundOn;
+    localStorage.setItem("shift_scale_sound", soundOn ? "on" : "off");
+    paintSound();
+    if (soundOn) { var c = ctx(); if (c && c.state === "suspended") c.resume(); sTap(); }
+  };
+  el("btn-ar").onclick = function () { state.lang = "ar"; applyStrings(); paintSound(); };
+  el("btn-en").onclick = function () { state.lang = "en"; applyStrings(); paintSound(); };
+  el("btn-solo").onclick = function () { sTap(); startGame("solo"); };
+  el("btn-hotseat").onclick = function () { sTap(); startGame("hotseat"); };
+  el("btn-submit-cert").onclick = function () { sTap(); submitCert(); };
+  el("btn-pass").onclick = function () { decide(true); };
+  el("btn-reject").onclick = function () { decide(false); };
+  el("btn-next").onclick = function () { if (state.trial) { trialLesson(); return; } advance(); };
+  el("coach-go").onclick = function () { sTap(); endTrial(); };
+  el("coach-skip").onclick = function () { endTrial(); };
+  document.addEventListener("click", function (event) {
+    if (!state.trial || state.trialStep !== 0) return;
+    if (event.target.closest && event.target.closest("#cert-figs")) {
+      state.trialStep = 1;
+      trialCoach();
+    }
+  });
+  el("btn-again").onclick = function () {
+    show("stage-end", false);
+    show("setup", true);
+  };
+
+  // expose a tiny hook so the game can be driven in testing
+  window.SHIFT_SCALE = {
+    state: state,
+    start: startGame,
+    submit: submitCert,
+    pick: function (i) { var b = el("pick-buttons").querySelectorAll("button"); if (b[i]) b[i].click(); },
+    decide: decide,
+    next: advance,
+    setDeclared: function (a) { el("d0").value = a[0]; el("d1").value = a[1]; el("d2").value = a[2]; },
+    lang: function (l) { state.lang = l; applyStrings(); }
+  };
+
+  // ---- sound and haptics: generated, never downloaded --------------------
+  var soundOn = localStorage.getItem("shift_scale_sound") !== "off";
+  var actx = null;
+
+  function ctx() {
+    if (!soundOn) return null;
+    if (!actx) {
+      try {
+        actx = new (window.AudioContext || window.webkitAudioContext)();
+      } catch (e) {
+        actx = null;
+      }
+    }
+    return actx;
+  }
+
+  function tone(freq, dur, type, gain, delay) {
+    var c = ctx();
+    if (!c || c.state !== "running") return;
+    var t0 = c.currentTime + (delay || 0);
+    var osc = c.createOscillator();
+    var amp = c.createGain();
+    osc.type = type || "sine";
+    osc.frequency.setValueAtTime(freq, t0);
+    amp.gain.setValueAtTime(0.0001, t0);
+    amp.gain.exponentialRampToValueAtTime(gain || 0.06, t0 + 0.012);
+    amp.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    osc.connect(amp);
+    amp.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + dur + 0.03);
+  }
+
+  function sTick() { tone(1400, 0.04, "square", 0.025); }
+  function sClunk() { tone(95, 0.16, "triangle", 0.10); tone(58, 0.12, "sine", 0.07, 0.05); }
+  function sOk() { tone(680, 0.12, "sine", 0.07); tone(1020, 0.16, "sine", 0.05, 0.10); }
+  function sBad() { tone(230, 0.16, "sawtooth", 0.05); tone(150, 0.2, "sawtooth", 0.04, 0.13); }
+  function sTap() { tone(900, 0.03, "square", 0.02); }
+
+  function buzz(pattern) {
+    if (soundOn && navigator.vibrate) {
+      try { navigator.vibrate(pattern); } catch (e) { /* no haptics here */ }
+    }
+  }
+
+  function paintSound() {
+    var b = el("btn-sound");
+    if (b) b.textContent = soundOn ? "🔊" : "🔇";
+    if (b) b.title = soundOn ? t("soundOn") : t("soundOff");
+  }
+
+  // Browsers only allow audio after a gesture: unlock on the first touch.
+  document.addEventListener("pointerdown", function () {
+    var c = ctx();
+    if (c && c.state === "suspended") c.resume();
+  }, { passive: true });
+
+  // ---- opening scene -----------------------------------------------------
+  var intro = el("intro");
+  var skip = el("intro-skip");
+  var digits = el("scene-digits");
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function closeIntro() {
+    if (!intro || intro.classList.contains("done")) return;
+    intro.classList.add("done");
+    intro.style.display = "none";
+  }
+
+  function countUp(target, ms) {
+    var start = performance.now();
+    var lastTick = 0;
+    function step(now) {
+      var p = Math.min(1, (now - start) / ms);
+      var value = target * (1 - Math.pow(1 - p, 3));
+      if (digits) digits.textContent = value.toFixed(1);
+      if (now - lastTick > 95) { lastTick = now; sTick(); }
+      if (p < 1) requestAnimationFrame(step);
+      else {
+        if (digits) digits.textContent = target.toFixed(1);
+        sClunk();
+        buzz(18);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  if (intro) {
+    if (reduce) {
+      if (digits) digits.textContent = "24.9";
+      skip.classList.add("show");
+    } else {
+      setTimeout(function () { countUp(24.9, 1400); }, 2300);
+      setTimeout(function () { skip.classList.add("show"); }, 3600);
+    }
+    var introReady = false;
+    setTimeout(function () { introReady = true; }, 450);
+    function enterGame() {
+      if (!introReady) return;
+      closeIntro();
+      var seen = null;
+      try { seen = sessionStorage.getItem("shift_scale_trial"); } catch (e) { seen = null; }
+      if (!seen) startTrial();
+    }
+    skip.onclick = enterGame;
+    intro.addEventListener("click", enterGame);
+
+  }
+
+  applyStrings();
+  paintSound();
+})();
+
+// --- Installable app (PWA) -------------------------------------------------
+// A visitor can add the game to their home screen and play it with no network.
+// The worker is registered inside this game's own path, so nothing else on the
+// site is affected; a failure here is silent because the game plays anyway.
+(function () {
+  if (!("serviceWorker" in navigator)) return;
+
+  var badge = document.getElementById("app-ver");
+  var intro = document.getElementById("intro");
+  var reloading = false;
+  var registration = null;
+
+  function atMenu() {
+    // "At the menu" means the opening scene is on screen: no round is running,
+    // so nothing can be swapped under a player's hands.
+    if (!intro) return true;
+    var style = window.getComputedStyle(intro);
+    return style.display !== "none" && style.visibility !== "hidden" && !intro.classList.contains("hidden");
+  }
+
+  function takeUpdate(worker) {
+    if (!worker || !atMenu()) return false;
+    worker.postMessage({ type: "SKIP_WAITING" });
+    return true;
+  }
+
+  navigator.serviceWorker.addEventListener("controllerchange", function () {
+    if (reloading) return;
+    reloading = true;
+    window.location.reload();
+  });
+
+  window.addEventListener("load", function () {
+    navigator.serviceWorker
+      .register("/games/sw.js", { scope: "/games/" })
+      .then(function (reg) {
+        registration = reg;
+        // A new version that arrived while the game was closed: take it now,
+        // before the player starts a round.
+        if (reg.waiting) takeUpdate(reg.waiting);
+        reg.addEventListener("updatefound", function () {
+          var fresh = reg.installing;
+          if (!fresh) return;
+          fresh.addEventListener("statechange", function () {
+            if (fresh.state !== "installed") return;
+            if (!navigator.serviceWorker.controller) return;   // first install
+            // Held until the player is back at the menu; a round in progress is
+            // never interrupted.
+            if (!takeUpdate(fresh)) {
+              var waitForMenu = setInterval(function () {
+                if (takeUpdate(fresh)) clearInterval(waitForMenu);
+              }, 3000);
+            }
+          });
+        });
+        // Ask once per launch whether there is something newer.
+        reg.update().catch(function () {});
+      })
+      .catch(function () { /* offline-first is a bonus, not a requirement */ });
+  });
+
+  if (badge) {
+    badge.addEventListener("click", function () {
+      if (!registration) return;
+      badge.textContent = "\u2026";
+      registration.update().then(function () {
+        setTimeout(function () { badge.textContent = "v" + "1.0.0"; }, 1200);
+      }).catch(function () {
+        badge.textContent = "v" + "1.0.0";
+      });
+    });
+  }
+})();
+</script>
+<div class="ver" id="app-ver" dir="ltr" title="الإصدار">v1.0.0</div>
+</body>
+</html>
