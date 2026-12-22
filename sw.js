@@ -12,7 +12,7 @@
    are deleted when that worker takes over, so nobody stays on a stale build.
    A new worker never takes over by itself: it waits until the hub page says so,
    so a round in progress is never interrupted. */
-var VERSION = "1.0.3";
+var VERSION = "1.0.4";
 var CACHE = "games-" + VERSION;
 var SHELL = "/games/";
 
@@ -31,6 +31,7 @@ var ASSETS = [
   "/games/",
   "/games/chess/",
   "/games/chess/engine.js",
+  "/games/chess/three.min.js",
   "/games/chess/worker.js",
   "/games/chess/cover.svg",
   "/games/shift-scale/",
