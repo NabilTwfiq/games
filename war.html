@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-<title>حرب 3D · Battle</title>
+<title>حرب 3D · تصميم نبيل توفيق</title>
 <meta name="theme-color" content="#0d1220" />
 <meta name="application-name" content="حرب 3D" />
 <meta name="mobile-web-app-capable" content="yes" />
@@ -523,6 +523,33 @@
     .acts { bottom: 140px; }
     .stick { bottom: 56px; }
   }
+  /* Designer credit on the start screen only. */
+  #menu .dialog { touch-action: pan-y; }
+  #menu .designer {
+    display: grid; gap: 2px; justify-items: center; margin-top: 12px;
+    font-family: var(--ui); line-height: 1.35;
+  }
+  #menu .designer b { color: var(--text); font-size: .93rem; }
+  #menu .designer span { color: var(--muted); font-size: .72rem; }
+  #menu .menu-version { margin-top: 8px; color: var(--muted2); font-size: .62rem; }
+  @media (orientation: landscape) and (max-height: 520px) {
+    #menu { padding: 6px 14px; }
+    #menu .dialog {
+      display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      grid-template-areas: "kick rows" "title rows" "intro rows" "credit rows" "start start" "version version";
+      align-items: center; column-gap: 14px; row-gap: 3px;
+      max-width: 660px; max-height: 100%; padding: 10px 14px;
+    }
+    #menu h2 { grid-area: title; margin: 0; font-size: 1.12rem; line-height: 1.25; }
+    #menu .kick { grid-area: kick; margin: 0; }
+    #menu h2 + p { grid-area: intro; margin: 0; font-size: .75rem; line-height: 1.45; }
+    #menu .rows { grid-area: rows; margin: 0; gap: 3px; }
+    #menu .row { font-size: .72rem; line-height: 1.35; }
+    #menu .row i { flex: 0 0 22px; width: 22px; height: 22px; }
+    #menu .designer { grid-area: credit; margin-top: 3px; gap: 0; }
+    #menu #start { grid-area: start; margin-top: 2px; line-height: 1.35; }
+    #menu .menu-version { grid-area: version; margin-top: 0; }
+  }
 </style>
 <!--FONTS-->
 <style id="fonts">
@@ -754,8 +781,12 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-helmet"/></svg></i><span>الدعم اللي بتجمعه تصرفه على جنود ودبابة</span></div>
           <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-tank"/></svg></i><span>دبابة العدو: لُف حولها واضرب ضهرها</span></div>
         </div>
+        <div class="designer">
+          <b>نبيل توفيق</b>
+          <span>تصميم نبيل توفيق</span>
+        </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p style="margin-top:8px;font-size:.62rem;color:var(--muted2)">أفضل نتيجة: <b id="bestMenu">0</b> · الإصدار 4.1</p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">0</b> · الإصدار <bdi>4.2</bdi></p>
       </div>
     </div>
 
@@ -1389,7 +1420,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "4.1.0";
+  var VERSION = "4.2.0";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
