@@ -19,7 +19,7 @@
    when that worker takes over, so nobody stays on a stale build. A new worker
    never takes over by itself: it waits until the hub page says so, so a round
    in progress is never interrupted. */
-var VERSION = "1.4.2";
+var VERSION = "1.4.3";
 var CACHE = "games-" + VERSION;
 var SHELL = "/games/";
 
