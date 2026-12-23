@@ -736,6 +736,20 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
 }
 .stage .fire.off { opacity: .5; }
 
+.nade {
+  position: absolute; right: 176px; bottom: calc(90px + env(safe-area-inset-bottom));
+  z-index: 6; width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
+  background: #2a3348e6; border: 1px solid #ffcc4d66; color: var(--text);
+  font: inherit; font-size: 1.1rem; touch-action: none; box-shadow: 0 6px 16px #00000055;
+}
+.nade small {
+  position: absolute; right: -2px; top: -2px; min-width: 18px; height: 18px; border-radius: 9px;
+  background: #ffcc4d; color: #201a05; font-size: .62rem; font-weight: 800;
+  display: grid; place-items: center; padding: 0 4px;
+}
+.nade.on { background: #ffcc4d; color: #201a05; }
+.nade.off { opacity: .4; }
+
 .med, .reload {
   position: absolute; right: 112px; z-index: 6;
   width: 54px; height: 54px; border-radius: 50%; display: grid; place-items: center;
@@ -853,6 +867,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       <button class="slot empty" id="slotB"><span class="n">فاضي</span><span class="a">—</span></button>
     </div>
 
+    <button class="nade" id="nade" aria-label="قنبلة يدوية"><svg class="i" aria-hidden="true"><use href="#ic-blast"/></svg><small id="nadeN">2</small></button>
     <button class="med" id="med" aria-label="شنطة إسعاف"><svg class="i" aria-hidden="true"><use href="#ic-heart"/></svg><small id="medN">1</small></button>
     <button class="reload" id="reload" aria-label="تعمير"><svg class="i" aria-hidden="true"><use href="#ic-mag"/></svg></button>
     <button class="fire" id="fire">اطلق<small id="fireW">مسدس</small></button>
@@ -870,13 +885,14 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-cam"/></svg></i><span>اسحب على الشاشة تلف الكاميرا، ودوس عشان تضرب</span></div>
           <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-box"/></svg></i><span>الصناديق فيها سلاح وذخيرة ودرع وشنط إسعاف</span></div>
           <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-shield"/></svg></i><span>الدايرة البيضا على الخريطة هي المنطقة الجاية</span></div>
+          <div class="row"><i><svg class="i" aria-hidden="true"><use href="#ic-blast"/></svg></i><span>زر القنبلة: دوس مطوّل تحرق الفتيل، وسيبها ترميها</span></div>
         </div>
         <div class="designer">
           <b>نبيل توفيق</b>
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.0</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1</bdi></p>
       </div>
     </div>
 
@@ -1377,7 +1393,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.0.0";
+  var VERSION = "5.1.0";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -1491,6 +1507,12 @@ var $ = function (id) { return document.getElementById(id); };
         nz({ dur: 0.34, from: 900, to: 260, q: 1.6, gain: 0.15 });
         tn({ type: "sine", from: 300, to: 180, dur: 0.2, gain: 0.05 });
       },
+      knife: function () { tn({ type: "sawtooth", from: 1200, to: 300, dur: 0.09, gain: 0.09 }); },
+      lmg: function () { nz({ dur: 0.12, from: 620, to: 160, q: 0.8, gain: 0.2 }); tn({ type: "square", from: 220, to: 80, dur: 0.1, gain: 0.1 }); },
+      dmr: function () { tn({ type: "square", from: 1000, to: 520, dur: 0.05, gain: 0.12 }); nz({ dur: 0.08, from: 3400, q: 1.6, gain: 0.09 }); },
+      nadeThrow: function () { tn({ type: "sine", from: 430, to: 250, dur: 0.14, gain: 0.06 }); },
+      nadeBounce: function () { tn({ type: "square", from: 640, to: 470, dur: 0.045, gain: 0.05 }); },
+      nadeBoom: function () { nz({ dur: 0.42, from: 420, to: 60, q: 0.55, gain: 0.36 }); tn({ type: "sawtooth", from: 170, to: 45, dur: 0.34, gain: 0.13 }); },
       hit: function () { tn({ type: "square", from: 1250, to: 820, dur: 0.045, gain: 0.09 }); },
       crit: function () { tn({ type: "square", from: 1700, to: 1300, dur: 0.06, gain: 0.12 }); nz({ dur: 0.05, from: 4200, q: 2, gain: 0.12 }); },
       ric: function () { tn({ type: "sawtooth", from: 2400, to: 900, dur: 0.09, gain: 0.1 }); },
@@ -2072,9 +2094,9 @@ var $ = function (id) { return document.getElementById(id); };
     // royale looks at the horizon constantly, so the sky is one solid colour
     // here and the fog carries the distance.
     sky.visible = false;
-    scene.background = new THREE.Color(0x9c7550);
+    scene.background = new THREE.Color(0x8f6742);
 
-    scene.fog = new THREE.Fog(0xd9a672, 80, 260);
+    scene.fog = new THREE.Fog(0x8f6742, 65, 210);
     camera.far = 700;
     camera.updateProjectionMatrix();
   })();
@@ -2088,15 +2110,19 @@ var $ = function (id) { return document.getElementById(id); };
     // Armour and medkits are the common finds: the fight is survivable because
     // the crates keep handing him something to survive with.
     var roll = Math.random();
-    if (roll < 0.34) {
-      var pool = ["smg", "rifle", "rifle", "shotgun", "sniper"];
-      if (Math.random() < 0.1) pool = ["rpg"];
+    if (roll < 0.30) {
+      // the heavy weapons stay rare: a beginner should meet them, not start with them
+      var pool = ["smg", "rifle", "rifle", "shotgun", "dmr", "dmr", "sniper", "lmg"];
+      var r2 = Math.random();
+      if (r2 < 0.06) pool = ["rpg"];
+      else if (r2 < 0.12) pool = ["lmg"];
       return { kind: "gun", k: pool[(Math.random() * pool.length) | 0] };
     }
-    if (roll < 0.54) return { kind: "ammo", n: 40 + ((Math.random() * 60) | 0) };
-    if (roll < 0.78) return { kind: "armor", n: 1 + (Math.random() < 0.55 ? 1 : 0) };
-    if (roll < 0.94) return { kind: "med", n: 1 };
-    return { kind: "med", n: 2 };
+    if (roll < 0.46) return { kind: "ammo", n: 40 + ((Math.random() * 60) | 0) };
+    if (roll < 0.68) return { kind: "armor", n: 1 + (Math.random() < 0.55 ? 1 : 0) };
+    if (roll < 0.82) return { kind: "med", n: 1 };
+    if (roll < 0.94) return { kind: "nade", n: 1 };
+    return { kind: "nade", n: 2 };
   }
 
   function buildCrates() {
@@ -2265,11 +2291,14 @@ var $ = function (id) { return document.getElementById(id); };
 
   /* ---------------------------------------------------------------- weapons */
   var WEAPONS = {
+    knife: { name: "سكين", icon: "ic-pierce", dmg: 55, rate: 0.45, mag: 0, spread: 0, range: 2.6, auto: true, reserve: 0, sound: "knife", melee: true },
     pistol: { name: "مسدس", icon: "ic-pistol", dmg: 20, rate: 0.3, mag: 12, spread: 0.016, range: 52, auto: false, reserve: 60, sound: "pistol" },
     smg: { name: "رشاش", icon: "ic-mg", dmg: 15, rate: 0.085, mag: 30, spread: 0.028, range: 62, auto: true, reserve: 150, sound: "mg" },
     rifle: { name: "بندقية", icon: "ic-pierce", dmg: 31, rate: 0.14, mag: 25, spread: 0.013, range: 100, auto: true, reserve: 120, sound: "mg" },
     shotgun: { name: "شوزن", icon: "ic-blast", dmg: 12, pellets: 6, rate: 0.8, mag: 6, spread: 0.075, range: 28, auto: false, reserve: 30, sound: "mg" },
-    sniper: { name: "قناصة", icon: "ic-target", dmg: 78, rate: 1.1, mag: 5, spread: 0.004, range: 190, auto: false, reserve: 25, sound: "pistol" },
+    sniper: { name: "قناصة", icon: "ic-target", dmg: 78, rate: 1.1, mag: 5, spread: 0.004, range: 190, auto: false, reserve: 25, sound: "pistol", reload: 2.4 },
+    dmr: { name: "قناصة أوتو", icon: "ic-target", dmg: 52, rate: 0.42, mag: 10, spread: 0.008, range: 150, auto: false, reserve: 60, sound: "dmr", reload: 2.2 },
+    lmg: { name: "رشاش تقيل", icon: "ic-mg", dmg: 24, rate: 0.075, mag: 75, spread: 0.042, range: 78, auto: true, reserve: 225, sound: "lmg", reload: 3.6 },
     rpg: { name: "صاروخ", icon: "ic-rpg", dmg: 105, rate: 1.4, mag: 1, spread: 0.01, range: 130, auto: false, reserve: 4, sound: "rpg", splash: 8 }
   };
   var SLOTS = [null, null];       // each: {k, mag, reserve}
@@ -2295,7 +2324,7 @@ var $ = function (id) { return document.getElementById(id); };
     var g = gunNow(); if (!g || reloadT > 0) return;
     var w = WEAPONS[g.k];
     if (g.mag >= w.mag || g.reserve <= 0) return;
-    reloadT = w.rate > 0.6 ? 1.9 : 1.4;
+    reloadT = w.reload || (w.rate > 0.6 ? 1.9 : 1.4);
     AU.play("reload");
   }
 
@@ -2386,6 +2415,27 @@ var $ = function (id) { return document.getElementById(id); };
     var g = gunNow();
     if (!g || reloadT > 0 || coolT > 0) return;
     var w = WEAPONS[g.k];
+
+    if (w.melee) {
+      // the knife: the first seconds after landing, before a crate is opened
+      coolT = w.rate;
+      AU.play(w.sound);
+      var f2 = camForward();
+      var hit = false;
+      for (var bi = 0; bi < BOTS.length; bi++) {
+        var bt = BOTS[bi];
+        if (!bt.alive || bt.dropping) continue;
+        var dx = bt.x - player.x, dz = bt.z - player.z;
+        var dd = Math.hypot(dx, dz) || 0.01;
+        if (dd > w.range) continue;
+        if ((dx / dd) * f2.x + (dz / dd) * f2.z < 0.5) continue;
+        hurtBot(bt, w.dmg, false);
+        spark(new THREE.Vector3(bt.x, 1.15, bt.z), 0xffd0a0);
+        hit = true;
+      }
+      if (hit) { AU.play("hit"); hitMarkAt(new THREE.Vector3(player.x + f2.x * 2, 1.2, player.z + f2.z * 2)); }
+      return;
+    }
     if (g.mag <= 0) { AU.play("empty"); startReload(); return; }
     g.mag--; coolT = w.rate;
     heat = Math.min(1, heat + 0.2);
@@ -2473,6 +2523,20 @@ var $ = function (id) { return document.getElementById(id); };
     scene.add(playerG);
   })();
 
+  var knifeG = (function () {
+    var L = [];
+    part(L, BOXG, 0x8e959c, 0, 0.16, 0, 0, 0, 0, 0.045, 0.34, 0.012);
+    part(L, BOXG, 0x2a2620, 0, -0.04, 0, 0, 0, 0, 0.055, 0.14, 0.05);
+    part(L, BOXG, 0x3a332a, 0, -0.12, 0, 0, 0, 0, 0.08, 0.03, 0.06);
+    var m = new THREE.Mesh(mergeGeos(L), VCOL_M);
+    m.scale.setScalar(1.7);
+    m.position.set(0.36, 1.06, 0.4);
+    m.rotation.set(1.1, 0, -0.35);
+    m.visible = false;
+    playerG.add(m);
+    return m;
+  })();
+
   var canopyG = makeCanopy(0xffc94d);
   canopyG.visible = false;
   scene.add(canopyG);
@@ -2515,9 +2579,14 @@ var $ = function (id) { return document.getElementById(id); };
       player.x = clamp(player.x + player.vx * dt, -MAP, MAP);
       player.z = clamp(player.z + player.vz * dt, -MAP, MAP);
       playerG.position.set(player.x, player.y, player.z);
-      playerG.rotation.set(0.5, Math.PI + camYaw, 0);
-      playerG.userData.arms[0].rotation.x = -1.9;
-      playerG.userData.arms[1].rotation.x = -1.9;
+      playerG.rotation.set(0.85, Math.PI + camYaw, 0);
+      var uf = playerG.userData;
+      uf.arms[0].rotation.x = -2.4 + Math.sin(elapsed * 6) * 0.12;
+      uf.arms[1].rotation.x = -2.4 - Math.sin(elapsed * 6) * 0.12;
+      uf.legs[0].thigh.rotation.x = -0.55 + Math.sin(elapsed * 5) * 0.12;
+      uf.legs[1].thigh.rotation.x = -0.3 - Math.sin(elapsed * 5) * 0.12;
+      uf.legs[0].knee.rotation.x = 0.95;
+      uf.legs[1].knee.rotation.x = 0.6;
       if (player.y < 42) openChute();
       return;
     }
@@ -2531,10 +2600,29 @@ var $ = function (id) { return document.getElementById(id); };
       player.x = clamp(player.x + player.vx * dt, -MAP, MAP);
       player.z = clamp(player.z + player.vz * dt, -MAP, MAP);
       playerG.position.set(player.x, Math.max(0, player.y), player.z);
-      playerG.rotation.set(0, Math.PI + camYaw, 0);
+      playerG.rotation.set(0.06, Math.PI + camYaw, 0);
+      var uc = playerG.userData;
+      uc.arms[0].rotation.x = -2.7;
+      uc.arms[1].rotation.x = -2.7;
+      uc.legs[0].thigh.rotation.x = -0.12 + Math.sin(elapsed * 2.4) * 0.1;
+      uc.legs[1].thigh.rotation.x = 0.12 - Math.sin(elapsed * 2.4) * 0.1;
+      uc.legs[0].knee.rotation.x = 0.18;
+      uc.legs[1].knee.rotation.x = 0.18;
       canopyG.position.set(player.x, Math.max(0, player.y), player.z);
       canopyG.rotation.z = Math.sin(elapsed * 2.2) * 0.12;
       if (player.y <= 0.1) land();
+      return;
+    }
+
+    if (P.landT > 0) {
+      P.landT -= dt;
+      playerG.userData.hip.position.y = 0.98 - Math.min(0.3, P.landT * 0.8);
+      playerG.userData.legs[0].knee.rotation.x = 0.8;
+      playerG.userData.legs[1].knee.rotation.x = 0.8;
+      playerG.userData.arms[0].rotation.x = -1.1;
+      playerG.userData.arms[1].rotation.x = -1.1;
+      playerG.position.set(player.x, 0, player.z);
+      playerG.rotation.set(0, Math.PI + camYaw, 0);
       return;
     }
 
@@ -2572,6 +2660,78 @@ var $ = function (id) { return document.getElementById(id); };
       u.hip.position.y = 0.98;
     }
     playerG.rotation.x = 0;
+  }
+
+  /* ---------------------------------------------------------------- grenades */
+  /* A grenade is thrown along the camera's line with a real arc, bounces, and
+     goes off on its fuse. Holding the button cooks it: the fuse burns while his
+     thumb is down, so a short hold throws a bomb that lands and blows at once,
+     and a full hold is a mistake he will only make once. */
+  var NADES = [], nadeHeld = false, cookT = 0;
+  var NADE_GEO = new THREE.SphereGeometry(0.16, 8, 6);
+  var NADE_MAT = new THREE.MeshStandardMaterial({ color: 0x3d4a2e, roughness: 0.8 });
+
+  function throwNade(cook) {
+    if (state !== "play" || P.nades <= 0) return;
+    P.nades--;
+    var dir = camForward().clone();
+    var m = new THREE.Mesh(NADE_GEO, NADE_MAT);
+    m.position.set(player.x + dir.x * 0.5, player.y + 1.35, player.z + dir.z * 0.5);
+    scene.add(m);
+    NADES.push({
+      m: m, x: m.position.x, y: m.position.y, z: m.position.z,
+      vx: dir.x * 18, vy: dir.y * 18 + 5.5, vz: dir.z * 18,
+      fuse: Math.max(0.35, 3.0 - (cook || 0))
+    });
+    AU.play("nadeThrow");
+    updateGear();
+    toast("قنبلة");
+  }
+
+  function blast(x, y, z) {
+    var p = new THREE.Vector3(x, Math.max(0.4, y), z);
+    boom(p, 7, 0xffc46a);
+    flash(p, 2.6, 0xfff0c0);
+    shock(new THREE.Vector3(x, 0.1, z), 11);
+    debris(p, 9, 9, 0.3);
+    smoke(p, 1.1);
+    shakeAt(p, 1.4);
+    AU.play("nadeBoom");
+    var R = 8.5;
+    for (var i = 0; i < BOTS.length; i++) {
+      var b = BOTS[i];
+      if (!b.alive || b.dropping) continue;
+      var d = Math.hypot(b.x - x, b.z - z);
+      if (d > R) continue;
+      if (blocked(x, z, 1.0, b.x, b.z, 1.0)) continue;
+      hurtBot(b, 125 * (1 - d / R) + 15, false);
+    }
+    var pd = Math.hypot(player.x - x, player.z - z);
+    if (pd < R && !blocked(x, z, 1.0, player.x, player.z, 1.0)) {
+      hurtPlayer(115 * (1 - pd / R) + 10, false);
+    }
+  }
+
+  function stepNades(dt) {
+    if (nadeHeld) { cookT = Math.min(2.2, cookT + dt); }
+    for (var i = NADES.length - 1; i >= 0; i--) {
+      var n = NADES[i];
+      n.vy -= 24 * dt;
+      n.x += n.vx * dt; n.y += n.vy * dt; n.z += n.vz * dt;
+      if (n.y < 0.16) {
+        n.y = 0.16;
+        if (Math.abs(n.vy) > 1.4) AU.play("nadeBounce");
+        n.vy *= -0.36; n.vx *= 0.6; n.vz *= 0.6;
+      }
+      n.m.position.set(n.x, n.y, n.z);
+      n.m.rotation.x += dt * 7; n.m.rotation.z += dt * 5;
+      n.fuse -= dt;
+      if (n.fuse <= 0) {
+        scene.remove(n.m);
+        NADES.splice(i, 1);
+        blast(n.x, n.y, n.z);
+      }
+    }
   }
 
   /* ---------------------------------------------------------------- the bots */
@@ -2862,6 +3022,14 @@ var $ = function (id) { return document.getElementById(id); };
 
   function jump() {
     if (state !== "plane") return;
+    playerG.visible = true;
+    var uj = playerG.userData;
+    uj.arms[0].rotation.x = -2.5;
+    uj.arms[1].rotation.x = -2.5;
+    uj.legs[0].thigh.rotation.x = -0.5;
+    uj.legs[1].thigh.rotation.x = -0.2;
+    uj.legs[0].knee.rotation.x = 0.9;
+    uj.legs[1].knee.rotation.x = 0.5;
     if (Math.abs(plane.x) > MAP - 8 || Math.abs(plane.z) > MAP - 8) {
       toast("استنى لحد ما الطيارة تدخل الجزيرة");
       return;
@@ -2884,6 +3052,7 @@ var $ = function (id) { return document.getElementById(id); };
 
   function land() {
     state = "play";
+    P.landT = 0.4;
     player.y = 0;
     canopyG.visible = false;
     playerG.rotation.set(0, Math.PI + camYaw, 0);
@@ -2906,13 +3075,13 @@ var $ = function (id) { return document.getElementById(id); };
       return;
     }
     if (state === "freefall") {
-      camera.position.set(player.x - f.x * 9, player.y + 5, player.z - f.z * 9);
-      camera.lookAt(player.x + f.x * 6, player.y - 2, player.z + f.z * 6);
+      camera.position.set(player.x - f.x * 7.5, player.y + 2.6, player.z - f.z * 7.5);
+      camera.lookAt(player.x + f.x * 4, player.y - 1.2, player.z + f.z * 4);
       return;
     }
     if (state === "chute") {
-      camera.position.set(player.x - f.x * 11, player.y + 6.5, player.z - f.z * 11);
-      camera.lookAt(player.x + f.x * 5, player.y - 1, player.z + f.z * 5);
+      camera.position.set(player.x - f.x * 8.5, player.y + 2.4, player.z - f.z * 8.5);
+      camera.lookAt(player.x + f.x * 2.5, player.y + 1.4, player.z + f.z * 2.5);
       return;
     }
     var dist = 6.4, high = 3.3 + camPitch * 3.2;
@@ -2948,6 +3117,7 @@ var $ = function (id) { return document.getElementById(id); };
     if (l.kind === "gun") return WEAPONS[l.k].name;
     if (l.kind === "ammo") return "ذخيرة " + l.n;
     if (l.kind === "armor") return "درع " + (l.n + 1);
+    if (l.kind === "nade") return "قنبلة ×" + l.n;
     return "شنطة إسعاف ×" + l.n;
   }
 
@@ -2973,6 +3143,10 @@ var $ = function (id) { return document.getElementById(id); };
       }
       if (!got) { toast("مفيش سلاح تاخدله ذخيرة"); return; }
       toast("+" + l.n + " ذخيرة");
+    } else if (l.kind === "nade") {
+      if (P.nades >= 4) { toast("القنابل مليانة"); return; }
+      P.nades = Math.min(4, P.nades + l.n);
+      toast("+" + l.n + " قنبلة");
     } else if (l.kind === "armor") {
       if (P.armor >= 3) { toast("الدرع كامل"); return; }
       P.armor = Math.min(3, P.armor + l.n);
@@ -3080,13 +3254,19 @@ var $ = function (id) { return document.getElementById(id); };
       if (!g) { el.innerHTML = "<span class='n'>فاضي</span><span class='a'>—</span>"; el.classList.add("empty"); }
       else {
         var w = WEAPONS[g.k];
-        el.innerHTML = "<span class='n'>" + w.name + "</span><span class='a'>" + g.mag + "/" + g.reserve + "</span>";
+        var ammo = w.melee ? "—" : (g.mag + "/" + g.reserve);
+        el.innerHTML = "<span class='n'>" + w.name + "</span><span class='a'>" + ammo + "</span>";
         el.classList.remove("empty");
       }
       el.classList.toggle("on", i === cur && !!g);
     }
     var g2 = gunNow();
     $("fireW").textContent = g2 ? WEAPONS[g2.k].name : "—";
+    var melee = !!(g2 && WEAPONS[g2.k].melee);
+    if (playerG && playerG.userData.rifle) playerG.userData.rifle.visible = !melee;
+    if (typeof knifeG !== "undefined" && knifeG) knifeG.visible = melee;
+    $("nadeN").textContent = String(P.nades);
+    $("nade").classList.toggle("off", P.nades <= 0);
     $("fire").classList.toggle("off", !g2);
   }
 
@@ -3182,8 +3362,8 @@ var $ = function (id) { return document.getElementById(id); };
     $("pauseBox").classList.add("hide");
     $("feed").innerHTML = "";
     killFeed = [];
-    P.hp = 100; P.maxHp = 100; P.armor = 0; P.meds = 1; P.kills = 0; P.dmg = 0;
-    SLOTS[0] = newGun("pistol"); SLOTS[1] = null; cur = 0;
+    P.hp = 100; P.maxHp = 100; P.armor = 0; P.meds = 1; P.kills = 0; P.dmg = 0; P.nades = 2;
+    SLOTS[0] = newGun("knife"); SLOTS[1] = newGun("pistol"); cur = 1;
     reloadT = 0; coolT = 0; heat = 0; firing = false;
     player.x = 0; player.z = 0; player.y = 0; player.vx = 0; player.vz = 0; player.vy = 0;
     playerG.visible = false;
@@ -3247,6 +3427,7 @@ var $ = function (id) { return document.getElementById(id); };
     if (state === "freefall" || state === "chute" || state === "play") stepPlayer(dt);
     if (state !== "menu" && state !== "done") stepZone(dt);
 
+    stepNades(dt);
     for (var i = 0; i < BOTS.length; i++) stepBot(BOTS[i], dt);
 
     if (state === "play") {
@@ -3338,6 +3519,25 @@ var $ = function (id) { return document.getElementById(id); };
   $("slotA").addEventListener("click", function () { switchSlot(0); });
   $("slotB").addEventListener("click", function () { switchSlot(1); });
   $("med").addEventListener("click", function () { AU.init(); useMed(); });
+  var nadeEl = $("nade");
+  nadeEl.addEventListener("pointerdown", function (e) {
+    e.preventDefault();
+    AU.init();
+    if (state !== "play" || P.nades <= 0) return;
+    nadeHeld = true;
+    cookT = 0;
+    nadeEl.classList.add("on");
+  });
+  function dropNade() {
+    if (!nadeHeld) return;
+    nadeHeld = false;
+    nadeEl.classList.remove("on");
+    throwNade(cookT);
+    cookT = 0;
+  }
+  nadeEl.addEventListener("pointerup", dropNade);
+  nadeEl.addEventListener("pointercancel", dropNade);
+  nadeEl.addEventListener("pointerleave", dropNade);
   $("reload").addEventListener("click", function () { AU.init(); startReload(); });
   $("jumpBtn").addEventListener("click", function () {
     AU.init();
@@ -3469,6 +3669,8 @@ var $ = function (id) { return document.getElementById(id); };
         return CRATES.filter(function (c) { return !c.taken; }).map(function (c) { return { x: Math.round(c.x), z: Math.round(c.z), loot: c.loot }; });
       },
       jump: jump, chute: openChute,
+      nades: function () { return NADES.length; },
+      throwNade: function (c) { throwNade(c || 0); },
       aimAt: function (x, z) { camYaw = Math.atan2(-(x - player.x), -(z - player.z)); },
       speed: function (n) { timeScale = n; },
       rush: function () { for (var i = 0; i < ZSTAGES.length; i++) ZSTAGES[i].wait = Math.min(ZSTAGES[i].wait, 7); Z.t = Math.min(Z.t, 7); },
