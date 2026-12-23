@@ -3086,14 +3086,16 @@ var $ = function (id) { return document.getElementById(id); };
     shape.closePath();
     var geo = new THREE.ShapeGeometry(shape);
     var rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color: 0x14120e, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+      color: 0x15130f, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false
     }));
-    rim.scale.set(1.45, 1.45, 1);
-    rim.position.z = -0.012;
+    rim.scale.set(1.32, 1.32, 1);
+    rim.position.z = -0.03;
+    rim.renderOrder = 5;
     var face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
-      color: color, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+      color: color, depthWrite: false, side: THREE.DoubleSide, toneMapped: false, fog: false
     }));
-    face.position.z = 0.012;
+    face.position.z = 0;
+    face.renderOrder = 6;
     g.add(rim); g.add(face);
     g.renderOrder = 6;
     return g;
