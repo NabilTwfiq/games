@@ -790,6 +790,12 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
 
 #done .stats { grid-template-columns: 1fr 1fr 1fr; }
 #done .dialog { padding-bottom: 14px; }
+.build {
+  position: absolute; top: 4px; left: 50%; transform: translateX(-50%);
+  z-index: 6; font-size: 10px; line-height: 1; letter-spacing: .04em;
+  color: #ffffff8c; font-weight: 700; pointer-events: none;
+  text-shadow: 0 1px 2px #00000066; font-family: var(--disp);
+}
 </style>
 
 </head>
@@ -843,6 +849,8 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.1.1</div>
+
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
     <div class="zoneLine" id="zoneLine">
@@ -892,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1.1</bdi></p>
       </div>
     </div>
 
@@ -1393,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.1.0";
+  var VERSION = "5.1.1";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -3064,7 +3072,80 @@ var $ = function (id) { return document.getElementById(id); };
     updateGear();
   }
 
+  /* ------------------------------------------------------------ markers */
+  /* A small chevron floating over a head: red over an enemy, green over the
+     player, so both can be found at a glance. It is a flat triangle with a
+     dark rim, turned to face the camera, and its size follows the distance so
+     it stays the same tiny thing on screen near or far. */
+  function makeArrow(color) {
+    var g = new THREE.Group();
+    var shape = new THREE.Shape();
+    shape.moveTo(0, -0.19);
+    shape.lineTo(-0.15, 0.13);
+    shape.lineTo(0.15, 0.13);
+    shape.closePath();
+    var geo = new THREE.ShapeGeometry(shape);
+    var rim = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: 0x14120e, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+    }));
+    rim.scale.set(1.45, 1.45, 1);
+    rim.position.z = -0.012;
+    var face = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+      color: color, depthWrite: false, side: THREE.DoubleSide, toneMapped: false
+    }));
+    face.position.z = 0.012;
+    g.add(rim); g.add(face);
+    g.renderOrder = 6;
+    return g;
+  }
+
+  var heroArrow = null;
+  var camFwdV = new THREE.Vector3();
+  var ARROW_RANGE = 70;
+  var arrowSpot = new THREE.Vector3();
+
+  function updateArrows() {
+    if (!heroArrow) { heroArrow = makeArrow(0x24d24a); scene.add(heroArrow); }
+    camera.getWorldDirection(camFwdV);
+    var flying = state !== "plane" && state !== "menu" && state !== "done";
+
+    if (flying) {
+      // Above his head, taken from the model so the lean of the fall does not
+      // slide the marker off him.
+      playerG.updateMatrixWorld(true);
+      arrowSpot.set(0, 2.3, 0.12);
+      playerG.localToWorld(arrowSpot);
+      heroArrow.visible = true;
+      heroArrow.position.copy(arrowSpot);
+      heroArrow.quaternion.copy(camera.quaternion);
+      var dHero = camera.position.distanceTo(heroArrow.position);
+      var sHero = clamp(dHero * 0.05, 0.5, 4);
+      heroArrow.scale.set(sHero, sHero, sHero);
+    } else {
+      heroArrow.visible = false;
+    }
+
+    for (var i = 0; i < BOTS.length; i++) {
+      var b = BOTS[i];
+      if (!b.arrow) { b.arrow = makeArrow(0xe62a2a); scene.add(b.arrow); }
+      var vis = b.alive && flying;
+      var dx = b.x - camera.position.x, dz = b.z - camera.position.z, dy = b.y - camera.position.y;
+      var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+      if (vis) {
+        vis = dist < ARROW_RANGE && (dx * camFwdV.x + dy * camFwdV.y + dz * camFwdV.z) / (dist || 1) > 0.15;
+      }
+      b.arrow.visible = vis;
+      if (vis) {
+        b.arrow.position.set(b.x, b.y + 2.25, b.z);
+        b.arrow.quaternion.copy(camera.quaternion);
+        var sb = clamp(dist * 0.05, 0.5, 4);
+        b.arrow.scale.set(sb, sb, sb);
+      }
+    }
+  }
+
   /* ---------------------------------------------------------------- camera */
+  var camLook = new THREE.Vector3();
   function updateCam(dt) {
     var f = fwd();
     if (state === "plane" && plane) {
@@ -3076,14 +3157,27 @@ var $ = function (id) { return document.getElementById(id); };
       camera.lookAt(plane.x + plane.dirx * 20, plane.y - 8, plane.z + plane.dirz * 20);
       return;
     }
+    // On the way down the soldier himself is the subject: the camera sits behind
+    // and level with his chest and looks at him, so he stays in the middle of
+    // the frame from the jump to the landing, with the canopy above him and
+    // never filling the view. A wider screen needs more room, so the distance
+    // grows with the aspect ratio.
+    var asp = camera.aspect || 0.5;
     if (state === "freefall") {
-      camera.position.set(player.x - f.x * 7.5, player.y + 2.6, player.z - f.z * 7.5);
-      camera.lookAt(player.x + f.x * 4, player.y - 1.2, player.z + f.z * 4);
+      // He leans forward in the fall, so the aim point is taken from the model
+      // itself rather than from the feet: the torso stays in the middle.
+      var backF = 7.0 + Math.max(0, asp - 0.5) * 4.0;
+      camera.position.set(player.x - f.x * backF, player.y + 2.0, player.z - f.z * backF);
+      playerG.updateMatrixWorld(true);
+      camLook.set(0, 1.0, 0.2);
+      playerG.localToWorld(camLook);
+      camera.lookAt(camLook);
       return;
     }
     if (state === "chute") {
-      camera.position.set(player.x - f.x * 8.5, player.y + 2.4, player.z - f.z * 8.5);
-      camera.lookAt(player.x + f.x * 2.5, player.y + 1.4, player.z + f.z * 2.5);
+      var backC = 7.6 + Math.max(0, asp - 0.5) * 4.5;
+      camera.position.set(player.x - f.x * backC, player.y + 1.35, player.z - f.z * backC);
+      camera.lookAt(player.x, player.y + 1.5, player.z);
       return;
     }
     var dist = 6.4, high = 3.3 + camPitch * 3.2;
@@ -3602,6 +3696,7 @@ var $ = function (id) { return document.getElementById(id); };
     }
 
     updateCam(dt);
+    updateArrows();
     if (shake > 0) shake = Math.max(0, shake - dt * 2);
     stepFx(dt);
     stepDebris(dt);
@@ -3673,6 +3768,16 @@ var $ = function (id) { return document.getElementById(id); };
       jump: jump, chute: openChute,
       nades: function () { return NADES.length; },
       throwNade: function (c) { throwNade(c || 0); },
+      cam: function () {
+        return { p: [Math.round(camera.position.x * 10) / 10, Math.round(camera.position.y * 10) / 10, Math.round(camera.position.z * 10) / 10], yaw: Math.round(camYaw * 100) / 100, asp: Math.round((camera.aspect || 0) * 100) / 100 };
+      },
+      proj: function (lx, ly, lz) {
+        var v = new THREE.Vector3(lx || 0, ly === undefined ? 1 : ly, lz || 0);
+        playerG.updateMatrixWorld(true);
+        playerG.localToWorld(v);
+        v.project(camera);
+        return { x: Math.round(v.x * 100) / 100, y: Math.round(v.y * 100) / 100 };
+      },
       aimAt: function (x, z) { camYaw = Math.atan2(-(x - player.x), -(z - player.z)); },
       speed: function (n) { timeScale = n; },
       rush: function () { for (var i = 0; i < ZSTAGES.length; i++) ZSTAGES[i].wait = Math.min(ZSTAGES[i].wait, 7); Z.t = Math.min(Z.t, 7); },
@@ -3691,6 +3796,9 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- go */
+  var buildEl = document.getElementById("build");
+  if (buildEl) buildEl.textContent = VERSION;
+
   resize();
   buildZoneVisual();
   drawMini();
