@@ -849,7 +849,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
-    <div class="build" id="build" aria-label="نسخة اللعبة">5.1.1</div>
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.1.2</div>
 
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
@@ -900,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1.1</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1.2</bdi></p>
       </div>
     </div>
 
@@ -1401,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.1.1";
+  var VERSION = "5.1.2";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -2835,6 +2835,7 @@ var $ = function (id) { return document.getElementById(id); };
 
   function botLand(b) {
     b.y = 0; b.dropping = false; b.landed = true;
+    b.g.visible = true;
     b.x = b.landX; b.z = b.landZ;
     if (b.canopy) { scene.remove(b.canopy); b.canopy = null; }
     puff(new THREE.Vector3(b.x, 0.2, b.z), 1.0);
@@ -3030,6 +3031,12 @@ var $ = function (id) { return document.getElementById(id); };
 
   function jump() {
     if (state !== "plane") return;
+    // Everyone still on board goes out with him: a bot left on the plane would
+    // never drop, so it would have no body on the island.
+    for (var bi = 0; bi < BOTS.length; bi++) {
+      var bb = BOTS[bi];
+      if (bb.dropping && !bb.landed && bb.jumpAt > 0) { bb.jumpAt = 0; botDrop(bb); }
+    }
     playerG.visible = true;
     var uj = playerG.userData;
     uj.arms[0].rotation.x = -2.5;
@@ -3103,7 +3110,9 @@ var $ = function (id) { return document.getElementById(id); };
 
   var heroArrow = null;
   var camFwdV = new THREE.Vector3();
-  var ARROW_RANGE = 70;
+  // A body is still legible out to about here; past it the haze eats the
+  // soldier and only a marker would be left, so the marker stops too.
+  var ARROW_RANGE = 85;
   var arrowSpot = new THREE.Vector3();
 
   function updateArrows() {
@@ -3130,7 +3139,7 @@ var $ = function (id) { return document.getElementById(id); };
     for (var i = 0; i < BOTS.length; i++) {
       var b = BOTS[i];
       if (!b.arrow) { b.arrow = makeArrow(0xe62a2a); scene.add(b.arrow); }
-      var vis = b.alive && flying;
+      var vis = b.alive && flying && b.g.visible && b.g.position.y < b.y + 0.6;
       var dx = b.x - camera.position.x, dz = b.z - camera.position.z, dy = b.y - camera.position.y;
       var dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (vis) {
@@ -3761,7 +3770,7 @@ var $ = function (id) { return document.getElementById(id); };
       },
       bots: function () {
         return BOTS.map(function (b) {
-          return { id: b.id, x: Math.round(b.x), z: Math.round(b.z), y: Math.round(b.y), hp: Math.round(b.hp), alive: b.alive, drop: b.dropping };
+          return { id: b.id, x: Math.round(b.x), z: Math.round(b.z), y: Math.round(b.y), hp: Math.round(b.hp), alive: b.alive, drop: b.dropping, vis: b.g.visible, arrow: !!(b.arrow && b.arrow.visible) };
         });
       },
       crates: function () {
