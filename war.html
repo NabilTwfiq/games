@@ -849,7 +849,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
-    <div class="build" id="build" aria-label="نسخة اللعبة">5.3.0</div>
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.3.1</div>
 
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
@@ -900,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.3</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.3.1</bdi></p>
       </div>
     </div>
 
@@ -1401,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.3.0";
+  var VERSION = "5.3.1";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -3128,6 +3128,23 @@ var $ = function (id) { return document.getElementById(id); };
       eb.early = true;
       eb.skill *= 0.55;
       early++;
+    }
+    // Anyone already on the ground when he lands: the nearest few are pointed
+    // at him, so a late drop does not leave the island empty around him.
+    if (early < 3) {
+      var near = BOTS.filter(function (b) { return b.alive && !b.dropping; })
+        .map(function (b) { return { b: b, d: Math.hypot(b.x - player.x, b.z - player.z) }; })
+        .sort(function (p, q) { return p.d - q.d; });
+      for (var ni = 0; ni < near.length && early < 3; ni++) {
+        var nb = near[ni].b;
+        var na = Math.random() * TAU, nr2 = 22 + Math.random() * 14;
+        nb.x = clamp(player.x + Math.cos(na) * nr2, -MAP + 12, MAP - 12);
+        nb.z = clamp(player.z + Math.sin(na) * nr2, -MAP + 12, MAP - 12);
+        nb.g.position.set(nb.x, 0, nb.z);
+        nb.early = true;
+        nb.skill *= 0.55;
+        early++;
+      }
     }
     var lf = fwd();
     camPos.set(player.x - lf.x * 6.4, 3.6, player.z - lf.z * 6.4);
