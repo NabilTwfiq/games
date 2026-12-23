@@ -849,7 +849,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
-    <div class="build" id="build" aria-label="نسخة اللعبة">5.2.0</div>
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.2.1</div>
 
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
@@ -900,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.2</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.2.1</bdi></p>
       </div>
     </div>
 
@@ -1401,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.2.0";
+  var VERSION = "5.2.1";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -2415,7 +2415,7 @@ var $ = function (id) { return document.getElementById(id); };
 
   var _toBot = new THREE.Vector3();
   function assistTarget(origin, dir) {
-    var best = null, bestAng = 0.16;
+    var best = null, bestAng = 0.30;
     for (var i = 0; i < BOTS.length; i++) {
       var b = BOTS[i];
       if (!b.alive || b.dropping) continue;
@@ -2477,7 +2477,7 @@ var $ = function (id) { return document.getElementById(id); };
     if (assist) {
       _toBot.set(assist.b.x - ray.origin.x, 0.95 - ray.origin.y, assist.b.z - ray.origin.z).normalize();
       var ang = dir.angleTo(_toBot);
-      var pull = clamp(1 - ang / 0.16, 0, 1);
+      var pull = clamp(1 - ang / 0.30, 0, 1);
       dir.lerp(_toBot, Math.min(0.9, pull * 0.95)).normalize();
     }
     var m = muzzlePoint().clone();
