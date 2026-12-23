@@ -849,7 +849,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
-    <div class="build" id="build" aria-label="نسخة اللعبة">5.1.2</div>
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.2.0</div>
 
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
@@ -900,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.1.2</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.2</bdi></p>
       </div>
     </div>
 
@@ -1401,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.1.2";
+  var VERSION = "5.2.0";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -2397,18 +2397,34 @@ var $ = function (id) { return document.getElementById(id); };
       var px = ox + dx * t, py = oy + dy * t, pz = oz + dz * t;
       var dd = (px - b.x) * (px - b.x) + (py - 0.95) * (py - 0.95) + (pz - b.z) * (pz - b.z);
       var head = false;
-      if (dd > 0.42) {
+      if (dd > 0.95) {
         // try the head as a smaller sphere
         var hy = 1.55 - oy;
         var t2 = bx * dx + hy * dy + bz * dz;
         if (t2 < 0.5 || t2 > bestT) continue;
         var hx = ox + dx * t2, hyy = oy + dy * t2, hz = oz + dz * t2;
         var hd = (hx - b.x) * (hx - b.x) + (hyy - 1.55) * (hyy - 1.55) + (hz - b.z) * (hz - b.z);
-        if (hd > 0.11) continue;
+        if (hd > 0.20) continue;
         t = t2; head = true;
       }
       if (blocked(ox, oz, oy, ox + dx * t, oz + dz * t, oy + dy * t)) continue;
       bestT = t; best = { bot: b, t: t, head: head };
+    }
+    return best;
+  }
+
+  var _toBot = new THREE.Vector3();
+  function assistTarget(origin, dir) {
+    var best = null, bestAng = 0.16;
+    for (var i = 0; i < BOTS.length; i++) {
+      var b = BOTS[i];
+      if (!b.alive || b.dropping) continue;
+      _toBot.set(b.x - origin.x, 0.95 - origin.y, b.z - origin.z);
+      var d = _toBot.length();
+      if (d < 1.2 || d > 65) continue;
+      _toBot.divideScalar(d);
+      var a = dir.angleTo(_toBot);
+      if (a < bestAng && !blocked(origin.x, origin.z, origin.y, b.x, b.z, 0.95)) { bestAng = a; best = { b: b }; }
     }
     return best;
   }
@@ -2454,6 +2470,16 @@ var $ = function (id) { return document.getElementById(id); };
     dir.y += (Math.random() - 0.5) * spread * 2;
     dir.z += (Math.random() - 0.5) * spread * 2;
     dir.normalize();
+    // A thumb on a phone cannot put a shot within a degree at 30 m, so a shot
+    // that is already close to a soldier is pulled onto his chest. The pull
+    // fades out with the angle, so aiming wide still misses.
+    var assist = assistTarget(ray.origin, dir);
+    if (assist) {
+      _toBot.set(assist.b.x - ray.origin.x, 0.95 - ray.origin.y, assist.b.z - ray.origin.z).normalize();
+      var ang = dir.angleTo(_toBot);
+      var pull = clamp(1 - ang / 0.16, 0, 1);
+      dir.lerp(_toBot, Math.min(0.9, pull * 0.95)).normalize();
+    }
     var m = muzzlePoint().clone();
     var pellets = w.pellets || 1;
     var hitAny = false, headAny = false;
@@ -2917,8 +2943,8 @@ var $ = function (id) { return document.getElementById(id); };
     if (outside(b.x, b.z)) {
       var dxz = Z.cx - b.x, dzz = Z.cz - b.z;
       var dd = Math.hypot(dxz, dzz) || 1;
-      b.x += (dxz / dd) * 7.2 * dt;
-      b.z += (dzz / dd) * 7.2 * dt;
+      b.x += (dxz / dd) * 4.6 * dt;
+      b.z += (dzz / dd) * 4.6 * dt;
       b.hp -= Z.dmg * dt * 0.75;
       if (b.hp <= 0) { killBot(b, false); return; }
     } else {
@@ -2938,14 +2964,14 @@ var $ = function (id) { return document.getElementById(id); };
         else if (dist < want - 6) mv = -0.7;
         var sx = Math.cos(b.yaw) * b.strafe * 0.8;
         var sz = -Math.sin(b.yaw) * b.strafe * 0.8;
-        b.x += ((dx / dist) * mv * 5.2 + sx * 2.6) * dt;
-        b.z += ((dz / dist) * mv * 5.2 + sz * 2.6) * dt;
+        b.x += ((dx / dist) * mv * 3.4 + sx * 1.5) * dt;
+        b.z += ((dz / dist) * mv * 3.4 + sz * 1.5) * dt;
         b.anim += dt * 8;
 
         b.fireT -= dt;
         if (b.fireT <= 0 && dist < 55) {
           b.fireT = 1.0 + Math.random() * 0.8;
-          var chance = clamp(0.3 - dist / 140, 0.04, 0.24) * b.skill;
+          var chance = clamp(0.26 - dist / 150, 0.03, 0.18) * b.skill;
           if (Math.random() < chance) {
             // A bot's damage does not come off the player's weapon table: a
             // sniper in a bot's hands would take a third of someone's health a
@@ -2976,8 +3002,8 @@ var $ = function (id) { return document.getElementById(id); };
         var wx = b.wx - b.x, wz = b.wz - b.z;
         var wd = Math.hypot(wx, wz);
         if (wd > 1.5) {
-          b.x += (wx / wd) * 4.2 * dt;
-          b.z += (wz / wd) * 4.2 * dt;
+          b.x += (wx / wd) * 3.0 * dt;
+          b.z += (wz / wd) * 3.0 * dt;
           b.yaw = Math.atan2(wx, wz);
           b.anim += dt * 6;
         }
@@ -3201,7 +3227,11 @@ var $ = function (id) { return document.getElementById(id); };
       camera.position.x += (Math.random() - 0.5) * shake * 0.5;
       camera.position.y += (Math.random() - 0.5) * shake * 0.3;
     }
-    camera.lookAt(player.x + f.x * 14, player.y + 1.9 - camPitch * 2.6, player.z + f.z * 14);
+    // The crosshair sits almost level, at the chest height of a soldier 25 m
+    // out, so a beginner who puts the dot on a body is aiming at the body. It
+    // used to look at the ground fourteen metres ahead, and every shot from the
+    // fire button went into the sand short of the target.
+    camera.lookAt(player.x + f.x * 26, player.y + 2.45 - camPitch * 3.0, player.z + f.z * 26);
   }
 
   /* ---------------------------------------------------------------- loot */
@@ -3609,7 +3639,7 @@ var $ = function (id) { return document.getElementById(id); };
     var dy = e.clientY - drag.y;
     drag.x = e.clientX; drag.y = e.clientY;
     drag.moved += Math.abs(dx) + Math.abs(dy);
-    camYaw -= dx * 0.005;
+    camYaw -= dx * 0.0062;
     camPitch = clamp(camPitch + dy * 0.0035, -0.45, 0.85);
   });
   cv.addEventListener("pointerup", function (e) {
