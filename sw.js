@@ -5,10 +5,10 @@
    Scope is /games/, so this worker never sees a request for the rest of the
    site: a path outside /games/ is left to the network.
 
-   Two rules keep the app opening fast on a phone:
-   1. A page is answered from the phone first and refreshed in the background,
-      so the hub paints as soon as the tap lands, with no round trip to wait
-      for. The copy on the phone is always replaced by the newer one.
+   Two rules keep the app right on a phone:
+   1. A page always comes from the network when the phone has one, so an open
+      never shows a build older than the one published. The copy on the phone
+      is the fallback for when the network is gone, not the first answer.
    2. The install only keeps the hub's own small files. The games' heavy files
       (three.js, the intro video) are fetched later, one at a time, when the
       hub asks for them and the phone is idle, and each game is kept as soon as
@@ -17,9 +17,10 @@
    The cache name carries the version. Bumping VERSION gives every installed
    copy a new worker, which fills a new cache, and the old caches are deleted
    when that worker takes over, so nobody stays on a stale build. A new worker
-   never takes over by itself: it waits until the hub page says so, so a round
-   in progress is never interrupted. */
-var VERSION = "1.4.5";
+   takes over at once, so the next open is already on the new build. A page
+   already on screen keeps running its own copy; nothing reloads under a
+   player's hand. */
+var VERSION = "1.4.6";
 var CACHE = "games-" + VERSION;
 var SHELL = "/games/";
 
@@ -74,7 +75,7 @@ self.addEventListener("install", function (event) {
       return Promise.all(CORE.map(function (url) {
         return cache.add(new Request(url, { cache: "reload" })).catch(function () { return null; });
       }));
-    })
+    }).then(function () { return self.skipWaiting(); })
   );
 });
 
@@ -134,23 +135,16 @@ self.addEventListener("fetch", function (event) {
   if (url.origin !== self.location.origin) return;
   if (url.pathname.indexOf("/games/") !== 0) return;   // the rest of the site is never seen here
 
-  // Opening a page: the copy on the phone at once, so the tap paints now; the
-  // newer copy replaces it in the background for the next open.
+  // Opening a page: the published copy first, so nobody is ever shown an older
+  // build than the one live. The phone's copy answers only when the network
+  // cannot, and every good answer replaces it.
   if (request.mode === "navigate") {
     var page = PAGES[url.pathname] || SHELL;
     event.respondWith(
-      caches.match(page, { ignoreSearch: true }).then(function (hit) {
-        if (!hit) {
-          return fetch(request).then(function (response) {
-            if (response && response.ok) put(page, response.clone());
-            return response;
-          }).catch(function () { return fromCache(page); });
-        }
-        fetch(request).then(function (response) {
-          if (response && response.ok) put(page, response.clone());
-        }).catch(function () {});
-        return hit;
-      })
+      fetch(request, { cache: "no-store" }).then(function (response) {
+        if (response && response.ok) put(page, response.clone());
+        return response;
+      }).catch(function () { return fromCache(page); })
     );
     return;
   }
