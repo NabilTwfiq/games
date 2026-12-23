@@ -849,7 +849,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
       </div>
     </div>
 
-    <div class="build" id="build" aria-label="نسخة اللعبة">5.2.1</div>
+    <div class="build" id="build" aria-label="نسخة اللعبة">5.3.0</div>
 
     <canvas class="mini" id="mini" width="132" height="132" aria-label="الخريطة"></canvas>
 
@@ -900,7 +900,7 @@ h1, h2, h3, .disp, .num { font-family: var(--disp); font-weight: 800; }
           <span>تصميم نبيل توفيق</span>
         </div>
         <button id="start" disabled>بنجهز اللعبة…</button>
-        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.2.1</bdi></p>
+        <p class="menu-version">أفضل نتيجة: <b id="bestMenu">—</b> · الإصدار <bdi>5.3</bdi></p>
       </div>
     </div>
 
@@ -1401,7 +1401,7 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   /* ---------------------------------------------------------------- version */
-  var VERSION = "5.2.1";
+  var VERSION = "5.3.0";
   try { document.documentElement.setAttribute("data-war", VERSION); } catch (e) {}
 
   /* ---------------------------------------------------------------- saved best */
@@ -2414,6 +2414,25 @@ var $ = function (id) { return document.getElementById(id); };
   }
 
   var _toBot = new THREE.Vector3();
+  var _ndc = new THREE.Vector3();
+  // the soldier nearest the crosshair on screen, inside a ring of ndcR
+  function screenMagnet(ax, ay, ndcR) {
+    var best = null, bestD = ndcR;
+    for (var i = 0; i < BOTS.length; i++) {
+      var b = BOTS[i];
+      if (!b.alive || b.dropping) continue;
+      _ndc.set(b.x, 0.95, b.z);
+      var dd = _ndc.distanceTo(camera.position);
+      if (dd > 75 || dd < 1.2) continue;
+      _ndc.project(camera);
+      if (_ndc.z > 1 || _ndc.z < -1) continue;
+      var d = Math.hypot(_ndc.x - ax, _ndc.y - ay);
+      if (d < bestD && !blocked(camera.position.x, camera.position.z, camera.position.y, b.x, b.z, 0.95)) {
+        bestD = d; best = b;
+      }
+    }
+    return best;
+  }
   function assistTarget(origin, dir) {
     var best = null, bestAng = 0.30;
     for (var i = 0; i < BOTS.length; i++) {
@@ -2470,15 +2489,17 @@ var $ = function (id) { return document.getElementById(id); };
     dir.y += (Math.random() - 0.5) * spread * 2;
     dir.z += (Math.random() - 0.5) * spread * 2;
     dir.normalize();
-    // A thumb on a phone cannot put a shot within a degree at 30 m, so a shot
-    // that is already close to a soldier is pulled onto his chest. The pull
-    // fades out with the angle, so aiming wide still misses.
-    var assist = assistTarget(ray.origin, dir);
-    if (assist) {
-      _toBot.set(assist.b.x - ray.origin.x, 0.95 - ray.origin.y, assist.b.z - ray.origin.z).normalize();
-      var ang = dir.angleTo(_toBot);
-      var pull = clamp(1 - ang / 0.30, 0, 1);
-      dir.lerp(_toBot, Math.min(0.9, pull * 0.95)).normalize();
+    // A thumb on a phone cannot put a shot within a degree, so the shot is
+    // aimed in screen space: whichever soldier is nearest the crosshair on the
+    // screen, inside a generous ring, takes the bullet. Aiming well off the
+    // screen still misses.
+    var rect = renderer.domElement.getBoundingClientRect();
+    var ax = ((px === undefined ? rect.width / 2 : px) / rect.width) * 2 - 1;
+    var ay = -((py === undefined ? rect.height / 2 : py) / rect.height) * 2 + 1;
+    var magnet = screenMagnet(ax, ay, 0.34);
+    if (magnet) {
+      _toBot.set(magnet.x - ray.origin.x, 0.95 - ray.origin.y, magnet.z - ray.origin.z).normalize();
+      dir.copy(_toBot);
     }
     var m = muzzlePoint().clone();
     var pellets = w.pellets || 1;
@@ -2898,7 +2919,7 @@ var $ = function (id) { return document.getElementById(id); };
     // For the first three quarters of a minute the island sorts itself out and
     // nobody comes looking for the player. After that at most two bots hunt him
     // at a time, so a beginner is never shot at from three sides at once.
-    var hunt = matchT > 40 && hunters() < (aliveCount > 10 ? 1 : 2);
+    var hunt = (b.early || matchT > 40) && hunters() < (aliveCount > 10 ? 1 : 2);
     if (hunt && P.hp > 0 && state !== "menu" && state !== "done") {
       var d = Math.hypot(player.x - b.x, player.z - b.z);
       if (d < 55 && !blocked(b.x, b.z, 1.2, player.x, player.z, 1.2)) { best = "player"; bd = d; }
@@ -3094,6 +3115,20 @@ var $ = function (id) { return document.getElementById(id); };
   function land() {
     state = "play";
     P.landT = 0.4;
+    // The first minute has to be winnable. A few of them come down close and
+    // walk in, so the first fight happens early instead of after a long walk,
+    // and they are the weakest of the island.
+    var early = 0;
+    for (var ei = 0; ei < BOTS.length && early < 3; ei++) {
+      var eb = BOTS[ei];
+      if (!eb.alive || !eb.dropping) continue;
+      var ea = Math.random() * TAU, er = 24 + Math.random() * 16;
+      eb.landX = clamp(player.x + Math.cos(ea) * er, -MAP + 12, MAP - 12);
+      eb.landZ = clamp(player.z + Math.sin(ea) * er, -MAP + 12, MAP - 12);
+      eb.early = true;
+      eb.skill *= 0.55;
+      early++;
+    }
     var lf = fwd();
     camPos.set(player.x - lf.x * 6.4, 3.6, player.z - lf.z * 6.4);
     player.y = 0;
