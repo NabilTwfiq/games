@@ -3053,6 +3053,8 @@ var $ = function (id) { return document.getElementById(id); };
   function land() {
     state = "play";
     P.landT = 0.4;
+    var lf = fwd();
+    camPos.set(player.x - lf.x * 6.4, 3.6, player.z - lf.z * 6.4);
     player.y = 0;
     canopyG.visible = false;
     playerG.rotation.set(0, Math.PI + camYaw, 0);
