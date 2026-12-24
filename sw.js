@@ -20,7 +20,7 @@
    takes over at once, so the next open is already on the new build. A page
    already on screen keeps running its own copy; nothing reloads under a
    player's hand. */
-var VERSION = "1.5.0";
+var VERSION = "1.5.1";
 var CACHE = "games-" + VERSION;
 var SHELL = "/games/";
 
